@@ -33,10 +33,10 @@ pnpm dev               # http://localhost:3000
 | Variable                     | Used for                                           |
 | ---------------------------- | -------------------------------------------------- |
 | `DATABASE_URL`               | `libsql://…` URL of the Bunny Database             |
-| `DATABASE_FULL_ACCESS_TOKEN` | Saving scores, and creating the table on first run |
+| `DATABASE_FULL_ACCESS_TOKEN` | Saving scores, and running migrations on first run |
 | `DATABASE_READ_ONLY_TOKEN`   | Reading the leaderboard                            |
 
-The `games` table is created automatically the first time the server talks to the database. See `server/utils/db.ts`.
+The schema is managed by migrations in `server/database/migrations.ts`. Pending migrations run automatically the first time the server talks to the database. To change the schema, append a new migration with the next `id`; never edit one that has already run.
 
 Other scripts:
 
@@ -57,7 +57,8 @@ app/
   composables/    useColorGame (game loop), useGameHistory (localStorage)
 server/
   api/            GET /api/leaderboard, POST /api/scores
-  utils/db.ts     libSQL client and schema
+  utils/db.ts     libSQL client
+  database/       schema migrations and the runner
 shared/utils/     game rules shared by client and server (scoring, difficulty)
 ```
 
