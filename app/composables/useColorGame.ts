@@ -1,0 +1,146 @@
+const randomInt = (max: number) => {
+  return Math.floor(Math.random() * max);
+};
+
+const vibrate = (pattern: number | number[]) => {
+  if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+    navigator.vibrate(pattern);
+  }
+};
+
+const COUNTDOWN_FROM = 3;
+const COUNTDOWN_STEP_MS = 650;
+
+export type GameStatus = "idle" | "countdown" | "playing" | "over";
+
+export const useColorGame = () => {
+  const status = ref<GameStatus>("idle");
+  const countdown = ref(COUNTDOWN_FROM);
+  const round = ref(1);
+  const rounds = ref<RoundInfo[]>([]);
+  const gameId = ref("");
+
+  const baseColor = ref("#000000");
+  const changedColor = ref("#ffffff");
+  const oddIndex = ref(-1);
+  /** Fraction of the round's time remaining, 1 → 0 */
+  const timeLeft = ref(1);
+  /** Most recent round outcome, for feedback animations */
+  const lastResult = ref<{ result: RoundResult; id: number } | null>(null);
+
+  const difficulty = computed(() => difficultyForRound(round.value));
+  const config = computed(() => DIFFICULTIES[difficulty.value]);
+  const cellCount = computed(() => config.value.size ** 2);
+  const totalScore = computed(() =>
+    rounds.value.reduce((sum, r) => sum + r.score, 0),
+  );
+  const correctCount = computed(
+    () => rounds.value.filter((r) => r.result === "correct").length,
+  );
+
+  let frame: number | undefined;
+  let countdownTimer: ReturnType<typeof setInterval> | undefined;
+  let roundStartedAt = 0;
+
+  const stopTimers = () => {
+    if (frame !== undefined) cancelAnimationFrame(frame);
+    if (countdownTimer !== undefined) clearInterval(countdownTimer);
+    frame = undefined;
+    countdownTimer = undefined;
+  };
+
+  const tick = (now: number) => {
+    const elapsed = now - roundStartedAt;
+    timeLeft.value = Math.max(0, 1 - elapsed / config.value.timeLimitMs);
+    if (timeLeft.value <= 0) {
+      finishRound("timeout");
+      return;
+    }
+    frame = requestAnimationFrame(tick);
+  };
+
+  const newRound = () => {
+    const { base, odd } = colorPair(config.value.colorDelta);
+    baseColor.value = base;
+    changedColor.value = odd;
+    oddIndex.value = randomInt(cellCount.value);
+
+    timeLeft.value = 1;
+    roundStartedAt = performance.now();
+    stopTimers();
+    frame = requestAnimationFrame(tick);
+  };
+
+  const finishRound = (result: RoundResult) => {
+    stopTimers();
+    const percentLeft = Math.floor(timeLeft.value * 100);
+    rounds.value.push({
+      round: round.value,
+      result,
+      score: result === "correct" ? scoreForRound(round.value, percentLeft) : 0,
+      baseColor: baseColor.value,
+      changedColor: changedColor.value,
+    });
+    lastResult.value = { result, id: round.value };
+    vibrate(result === "correct" ? 12 : [40, 30, 40]);
+
+    if (round.value >= TOTAL_ROUNDS) {
+      status.value = "over";
+      return;
+    }
+    round.value++;
+    newRound();
+  };
+
+  const pick = (index: number) => {
+    if (status.value !== "playing") return;
+    finishRound(index === oddIndex.value ? "correct" : "wrong");
+  };
+
+  const start = () => {
+    stopTimers();
+    gameId.value = crypto.randomUUID();
+    rounds.value = [];
+    round.value = 1;
+    lastResult.value = null;
+    countdown.value = COUNTDOWN_FROM;
+    status.value = "countdown";
+
+    countdownTimer = setInterval(() => {
+      countdown.value--;
+      if (countdown.value <= 0) {
+        stopTimers();
+        status.value = "playing";
+        newRound();
+      }
+    }, COUNTDOWN_STEP_MS);
+  };
+
+  const quit = () => {
+    stopTimers();
+    status.value = "idle";
+  };
+
+  onBeforeUnmount(stopTimers);
+
+  return {
+    status,
+    countdown,
+    round,
+    rounds,
+    gameId,
+    difficulty,
+    config,
+    cellCount,
+    baseColor,
+    changedColor,
+    oddIndex,
+    timeLeft,
+    lastResult,
+    totalScore,
+    correctCount,
+    start,
+    pick,
+    quit,
+  };
+};

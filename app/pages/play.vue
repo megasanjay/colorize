@@ -1,0 +1,254 @@
+<script setup lang="ts">
+usePageSeo({
+  title: "Play",
+  description:
+    "15 rounds, three levels, one timer. Find the odd color out as fast as you can.",
+});
+
+const game = useColorGame();
+const { record, bestScore } = useGameHistory();
+const gameActive = useGameActive();
+
+const isNewBest = ref(false);
+
+watch(game.status, (status) => {
+  gameActive.value = status === "playing" || status === "countdown";
+  if (status !== "over") return;
+
+  isNewBest.value = game.totalScore.value > bestScore.value;
+  record({
+    id: game.gameId.value,
+    mode: "standard",
+    totalScore: game.totalScore.value,
+    correct: game.correctCount.value,
+    rounds: game.rounds.value,
+    playedAt: new Date().toISOString(),
+  });
+  window.umami?.track("game-over", { score: game.totalScore.value });
+});
+
+onBeforeUnmount(() => {
+  gameActive.value = false;
+});
+
+// Green → amber → red as time runs out
+const timerColor = computed(
+  () => `hsl(${Math.round(game.timeLeft.value * 120)} 85% 50%)`,
+);
+
+const levelColor = {
+  easy: "success",
+  medium: "warning",
+  hard: "error",
+} as const;
+const gapClass = {
+  easy: "gap-4 sm:gap-5",
+  medium: "gap-3 sm:gap-4",
+  hard: "gap-2.5 sm:gap-3",
+} as const;
+
+const lastScore = computed(() => game.rounds.value.at(-1));
+
+const onPointer = (index: number) => {
+  game.pick(index);
+};
+
+// Keyboard activation (Enter/Space) fires click with detail 0; taps use pointerdown
+const onClick = (event: MouseEvent, index: number) => {
+  if (event.detail === 0) game.pick(index);
+};
+</script>
+
+<template>
+  <UContainer
+    class="flex min-h-[calc(100dvh-var(--ui-header-height)-var(--tab-bar-height))] max-w-xl flex-col py-6 lg:min-h-[calc(100dvh-var(--ui-header-height)-8rem)]"
+  >
+    <!-- Start screen -->
+    <div
+      v-if="game.status.value === 'idle'"
+      class="flex flex-1 animate-rise flex-col items-center justify-center gap-8 text-center"
+    >
+      <div class="grid grid-cols-3 gap-2.5" aria-hidden="true">
+        <span
+          v-for="i in 9"
+          :key="i"
+          class="bg-brand size-10 animate-float rounded-full"
+          :class="i === 6 ? 'opacity-60' : ''"
+          :style="{ animationDelay: `${i * 120}ms` }"
+        />
+      </div>
+
+      <div>
+        <h1 class="text-4xl font-black tracking-tight text-highlighted">
+          Ready?
+        </h1>
+        <p class="mt-3 text-toned">
+          {{ TOTAL_ROUNDS }} rounds. Tap the odd color before the bar runs out.
+        </p>
+      </div>
+
+      <div class="flex flex-wrap justify-center gap-2">
+        <UBadge
+          v-for="(d, key) in DIFFICULTIES"
+          :key="key"
+          :color="levelColor[key]"
+          variant="subtle"
+          size="lg"
+        >
+          {{ d.label }} · {{ d.size }}×{{ d.size }} ·
+          {{ d.timeLimitMs / 1000 }}s
+        </UBadge>
+      </div>
+
+      <div class="flex w-full max-w-xs flex-col items-center gap-3">
+        <UButton
+          size="xl"
+          icon="i-lucide-play"
+          block
+          class="rounded-full shadow-lg shadow-primary/25"
+          data-umami-event="start-game"
+          @click="game.start()"
+        >
+          Start game
+        </UButton>
+        <p v-if="bestScore" class="text-sm text-muted">
+          Your best:
+          <span class="font-semibold text-highlighted tabular-nums">{{
+            bestScore.toLocaleString()
+          }}</span>
+        </p>
+      </div>
+    </div>
+
+    <!-- Countdown -->
+    <div
+      v-else-if="game.status.value === 'countdown'"
+      class="flex flex-1 items-center justify-center"
+      aria-live="assertive"
+    >
+      <span
+        :key="game.countdown.value"
+        class="text-brand animate-pop text-9xl font-black tabular-nums"
+      >
+        {{ game.countdown.value }}
+      </span>
+    </div>
+
+    <!-- Playing -->
+    <div
+      v-else-if="game.status.value === 'playing'"
+      class="flex flex-1 flex-col gap-4 select-none"
+    >
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2">
+          <span class="text-sm font-semibold text-highlighted tabular-nums">
+            {{ game.round.value
+            }}<span class="text-muted">/{{ TOTAL_ROUNDS }}</span>
+          </span>
+          <UBadge
+            :key="game.difficulty.value"
+            :label="game.config.value.label"
+            :color="levelColor[game.difficulty.value]"
+            variant="subtle"
+            class="animate-pop"
+          />
+        </div>
+
+        <div class="relative text-right">
+          <span
+            class="font-mono text-lg font-bold text-highlighted tabular-nums"
+          >
+            {{ game.totalScore.value.toLocaleString() }}
+          </span>
+          <span
+            v-if="lastScore && game.lastResult.value"
+            :key="game.lastResult.value.id"
+            class="pointer-events-none absolute top-full right-0 animate-rise text-xs font-semibold tabular-nums"
+            :class="
+              lastScore.result === 'correct' ? 'text-success' : 'text-error'
+            "
+          >
+            {{
+              lastScore.result === "correct"
+                ? `+${lastScore.score.toLocaleString()}`
+                : lastScore.result === "timeout"
+                  ? "Too slow"
+                  : "Miss"
+            }}
+          </span>
+        </div>
+      </div>
+
+      <div
+        class="h-2.5 w-full overflow-hidden rounded-full bg-accented"
+        role="progressbar"
+        aria-label="Time left"
+        :aria-valuenow="Math.round(game.timeLeft.value * 100)"
+        aria-valuemin="0"
+        aria-valuemax="100"
+      >
+        <div
+          class="h-full rounded-full"
+          :style="{
+            width: `${game.timeLeft.value * 100}%`,
+            backgroundColor: timerColor,
+          }"
+        />
+      </div>
+
+      <div class="flex flex-1 items-center justify-center py-2">
+        <div
+          :key="`${game.lastResult.value?.id ?? 0}-${game.lastResult.value?.result}`"
+          class="grid aspect-square w-full max-w-md touch-manipulation"
+          :class="[
+            gapClass[game.difficulty.value],
+            game.lastResult.value && game.lastResult.value.result !== 'correct'
+              ? 'animate-shake'
+              : '',
+          ]"
+          :style="{
+            gridTemplateColumns: `repeat(${game.config.value.size}, minmax(0, 1fr))`,
+          }"
+        >
+          <button
+            v-for="i in game.cellCount.value"
+            :key="i"
+            type="button"
+            class="aspect-square w-full cursor-pointer rounded-full shadow-sm transition-transform duration-100 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary active:scale-90 lg:hover:scale-105"
+            :style="{
+              backgroundColor:
+                i - 1 === game.oddIndex.value
+                  ? game.changedColor.value
+                  : game.baseColor.value,
+            }"
+            :aria-label="`Circle ${i}`"
+            @pointerdown.prevent="onPointer(i - 1)"
+            @click="onClick($event, i - 1)"
+          />
+        </div>
+      </div>
+
+      <div class="flex justify-center">
+        <UButton
+          color="neutral"
+          variant="ghost"
+          size="sm"
+          icon="i-lucide-x"
+          @click="game.quit()"
+        >
+          Quit
+        </UButton>
+      </div>
+    </div>
+
+    <GameSummary
+      v-else
+      :game-id="game.gameId.value"
+      :rounds="game.rounds.value"
+      :total-score="game.totalScore.value"
+      :correct="game.correctCount.value"
+      :is-new-best="isNewBest"
+      @play-again="game.start()"
+    />
+  </UContainer>
+</template>

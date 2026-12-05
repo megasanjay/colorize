@@ -1,0 +1,22 @@
+export default defineEventHandler(
+  async (event): Promise<LeaderboardEntry[]> => {
+    const db = await useDb("read");
+    const { rows } = await db.execute(`
+    SELECT player_name, score, correct, created_at
+    FROM games
+    WHERE mode = 'standard'
+    ORDER BY score DESC, created_at ASC
+    LIMIT 50
+  `);
+
+    setResponseHeader(event, "Cache-Control", "public, max-age=10");
+
+    return rows.map((row, index) => ({
+      rank: index + 1,
+      name: String(row.player_name),
+      score: Number(row.score),
+      correct: Number(row.correct),
+      createdAt: String(row.created_at),
+    }));
+  },
+);

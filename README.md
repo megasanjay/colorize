@@ -1,71 +1,64 @@
 # Colorize
 
-A simple game where you have to find the odd one out. The game is written in Vue and TypeScript. Feature requests and bug reports are welcome.
+A small game where you find the odd one out. You see a grid of circles, and one of them is a slightly different color. Pick it before the timer runs out.
+
+Built with [Nuxt](https://nuxt.com) and [Nuxt UI](https://ui.nuxt.com). Scores go to a [Bunny Database](https://bunny.net/database/) (libSQL).
 
 ## How to play
 
-The regular game mode has three levels of difficulty. The first level has a 3x3 grid, the second level has a 5x5 grid and the third level has a 7x7 grid. The game will start with the first level and will increase the level after 10 rounds. The game will end after 30 rounds. You will also be under the pressure of a timer so you have to be quick. The amount of time per round will also reduce as the level increases.
+A standard game is 15 rounds, in three levels of 5 rounds each:
 
-Good luck!
+| Rounds | Level  | Grid | Color difference (ΔE) | Time | Points for a correct pick |
+| ------ | ------ | ---- | --------------------- | ---- | ------------------------- |
+| 1–5    | Easy   | 3×3  | 9                     | 5s   | 5,000–10,000              |
+| 6–10   | Medium | 4×4  | 6                     | 4s   | 10,000–20,000             |
+| 11–15  | Hard   | 5×5  | 3.5                   | 3s   | 15,000–30,000             |
 
-## Recommended IDE Setup
+A correct pick earns half its points for being right and the other half for speed, based on how much time is left. A wrong pick or running out of time scores 0. The best possible score is 300,000.
 
-[VSCode](https://code.visualstudio.com/) + [Volar](https://marketplace.visualstudio.com/items?itemName=Vue.volar) (and disable Vetur) + [TypeScript Vue Plugin (Volar)](https://marketplace.visualstudio.com/items?itemName=Vue.vscode-typescript-vue-plugin).
+Colors are generated in OKLCH, a color space where equal steps look equally different. The odd circle differs only in lightness, by the same perceptual amount (ΔE) every round of a level, so no hue is easier or harder than another.
 
-## Type Support for `.vue` Imports in TS
+When the game ends you can submit your score to the global leaderboard. Your own history is kept in the browser on the Statistics page.
 
-TypeScript cannot handle type information for `.vue` imports by default, so we replace the `tsc` CLI with `vue-tsc` for type checking. In editors, we need [TypeScript Vue Plugin (Volar)](https://marketplace.visualstudio.com/items?itemName=Vue.vscode-typescript-vue-plugin) to make the TypeScript language service aware of `.vue` types.
+## Development
 
-If the standalone TypeScript plugin doesn't feel fast enough to you, Volar has also implemented a [Take Over Mode](https://github.com/johnsoncodehk/volar/discussions/471#discussioncomment-1361669) that is more performant. You can enable it by the following steps:
-
-1. Disable the built-in TypeScript Extension
-   1. Run `Extensions: Show Built-in Extensions` from VSCode's command palette
-   2. Find `TypeScript and JavaScript Language Features`, right click and select `Disable (Workspace)`
-2. Reload the VSCode window by running `Developer: Reload Window` from the command palette.
-
-## Customize configuration
-
-See [Vite Configuration Reference](https://vitejs.dev/config/).
-
-## Project Setup
+Tool versions (Node 24, pnpm) are pinned in `mise.toml`.
 
 ```sh
-yarn install
+cp .env.example .env   # then fill in the database credentials
+pnpm install
+pnpm dev               # http://localhost:3000
 ```
 
-### Compile and Hot-Reload for Development
+| Variable                     | Used for                                           |
+| ---------------------------- | -------------------------------------------------- |
+| `DATABASE_URL`               | `libsql://…` URL of the Bunny Database             |
+| `DATABASE_FULL_ACCESS_TOKEN` | Saving scores, and creating the table on first run |
+| `DATABASE_READ_ONLY_TOKEN`   | Reading the leaderboard                            |
+
+The `games` table is created automatically the first time the server talks to the database. See `server/utils/db.ts`.
+
+Other scripts:
 
 ```sh
-yarn dev
+pnpm build      # production build into .output/
+pnpm preview    # run the production build
+pnpm lint       # ESLint (pnpm lint:fix to fix)
+pnpm format     # Prettier (pnpm format:check in CI)
+pnpm typecheck  # vue-tsc
 ```
 
-### Type-Check, Compile and Minify for Production
+## Project layout
 
-```sh
-yarn build
+```
+app/
+  pages/          index, play, leaderboard, statistics
+  components/     GameSummary (end-of-game screen)
+  composables/    useColorGame (game loop), useGameHistory (localStorage)
+server/
+  api/            GET /api/leaderboard, POST /api/scores
+  utils/db.ts     libSQL client and schema
+shared/utils/     game rules shared by client and server (scoring, difficulty)
 ```
 
-### Run Unit Tests with [Vitest](https://vitest.dev/)
-
-```sh
-yarn test:unit
-```
-
-### Run End-to-End Tests with [Cypress](https://www.cypress.io/)
-
-```sh
-yarn build
-yarn test:e2e # or `yarn test:e2e:ci` for headless testing
-```
-
-### Lint with [ESLint](https://eslint.org/)
-
-```sh
-yarn lint
-```
-
-### Format with [Prettier](https://prettier.io/)
-
-```sh
-yarn format
-```
+`POST /api/scores` checks every round's score against the game rules and recalculates the total on the server.
