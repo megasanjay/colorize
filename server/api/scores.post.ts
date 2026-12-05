@@ -2,7 +2,12 @@ import { z } from "zod";
 
 const bodySchema = z.object({
   id: z.uuid(),
-  name: z.string().trim().min(1).max(24),
+  name: z
+    .string()
+    .trim()
+    .min(1)
+    .max(24)
+    .refine((name) => !isOffensiveName(name), OFFENSIVE_NAME_MESSAGE),
   rounds: z
     .array(
       z.object({

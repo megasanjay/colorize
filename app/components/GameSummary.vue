@@ -15,8 +15,12 @@ const playerName = usePlayerName();
 const submitting = ref(false);
 const submitted = ref<{ rank: number } | null>(null);
 
+const nameError = computed(() =>
+  isOffensiveName(playerName.value.trim()) ? OFFENSIVE_NAME_MESSAGE : undefined,
+);
+
 const submitScore = async () => {
-  if (!playerName.value.trim()) return;
+  if (!playerName.value.trim() || nameError.value) return;
   submitting.value = true;
   try {
     const result = await $fetch("/api/scores", {
@@ -223,32 +227,42 @@ const levels = computed(() =>
         </UButton>
       </div>
 
-      <form
-        v-else
-        class="mt-4 flex flex-col gap-3 sm:flex-row"
-        @submit.prevent="submitScore"
-      >
-        <UInput
-          v-model="playerName"
-          placeholder="Your name"
-          :maxlength="24"
-          icon="i-lucide-user"
-          size="lg"
-          class="flex-1"
-          autocomplete="nickname"
-          enterkeyhint="send"
-          required
-        />
-        <UButton
-          type="submit"
-          size="lg"
-          :loading="submitting"
-          :disabled="!playerName.trim()"
-          icon="i-lucide-send"
-          class="justify-center"
+      <form v-else class="mt-4" @submit.prevent="submitScore">
+        <div class="flex flex-col gap-3 sm:flex-row">
+          <UInput
+            v-model="playerName"
+            placeholder="Your name"
+            :maxlength="24"
+            icon="i-lucide-user"
+            size="lg"
+            class="flex-1"
+            autocomplete="nickname"
+            enterkeyhint="send"
+            required
+            :color="nameError ? 'error' : undefined"
+            :highlight="!!nameError"
+            :aria-invalid="!!nameError"
+            :aria-describedby="nameError ? 'player-name-error' : undefined"
+          />
+          <UButton
+            type="submit"
+            size="lg"
+            :loading="submitting"
+            :disabled="!playerName.trim() || !!nameError"
+            icon="i-lucide-send"
+            class="justify-center"
+          >
+            Submit score
+          </UButton>
+        </div>
+        <p
+          v-if="nameError"
+          id="player-name-error"
+          role="alert"
+          class="mt-2 text-sm text-error"
         >
-          Submit score
-        </UButton>
+          {{ nameError }}
+        </p>
       </form>
     </div>
 

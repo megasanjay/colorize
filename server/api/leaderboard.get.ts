@@ -13,7 +13,8 @@ export default defineEventHandler(
 
     return rows.map((row, index) => ({
       rank: index + 1,
-      name: String(row.player_name),
+      // Names saved before filtering existed may still be offensive
+      name: censorName(String(row.player_name)),
       score: Number(row.score),
       correct: Number(row.correct),
       createdAt: String(row.created_at),
