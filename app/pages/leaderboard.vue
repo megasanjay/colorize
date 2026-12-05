@@ -75,7 +75,19 @@ const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
           class="flex animate-rise flex-col items-center text-center"
           :style="{ animationDelay: `${entry.rank * 80}ms` }"
         >
-          <span class="text-3xl sm:text-4xl">{{ medal[entry.rank - 1] }}</span>
+          <div class="relative">
+            <PlayerAvatar
+              :name="entry.name"
+              :delay-ms="entry.rank * 80 + 150"
+              float
+              :class="
+                entry.rank === 1 ? 'size-20 sm:size-24' : 'size-14 sm:size-16'
+              "
+            />
+            <span class="absolute -right-1 -bottom-1 text-xl sm:text-2xl">
+              {{ medal[entry.rank - 1] }}
+            </span>
+          </div>
           <span
             class="mt-1 w-full truncate px-1 text-sm font-semibold text-highlighted"
             :class="isMe(entry.name) ? 'text-primary' : ''"
@@ -111,6 +123,11 @@ const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
           <span class="w-7 text-sm font-semibold text-muted tabular-nums">
             {{ entry.rank }}
           </span>
+          <PlayerAvatar
+            :name="entry.name"
+            :delay-ms="Math.min(entry.rank - 3, 12) * 40"
+            class="size-10"
+          />
           <div class="min-w-0 flex-1">
             <p class="truncate font-medium text-highlighted">
               {{ entry.name }}
