@@ -29,6 +29,7 @@ const submitScore = async () => {
         id: props.gameId,
         name: playerName.value.trim(),
         rounds: props.rounds.map((r) => ({ result: r.result, score: r.score })),
+        device: getDeviceInfo(),
       },
     });
     submitted.value = { rank: result.rank };

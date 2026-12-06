@@ -43,4 +43,23 @@ export const migrations: Migration[] = [
       `CREATE INDEX game_sessions_started_at_idx ON game_sessions (started_at)`,
     ],
   },
+  {
+    id: 3,
+    name: "add submission details to games",
+    // Kept for spotting cheating; never returned by the public API
+    statements: [
+      // Milliseconds from /api/games/start to the score arriving, by the server's clock
+      `ALTER TABLE games ADD COLUMN duration_ms INTEGER`,
+      `ALTER TABLE games ADD COLUMN ip TEXT`,
+      `ALTER TABLE games ADD COLUMN user_agent TEXT`,
+      `ALTER TABLE games ADD COLUMN accept_language TEXT`,
+      // From Vercel's geolocation headers
+      `ALTER TABLE games ADD COLUMN country TEXT`,
+      `ALTER TABLE games ADD COLUMN region TEXT`,
+      `ALTER TABLE games ADD COLUMN city TEXT`,
+      // JSON reported by the browser (screen, timezone...); can be faked
+      `ALTER TABLE games ADD COLUMN device TEXT`,
+      `CREATE INDEX games_ip_idx ON games (ip)`,
+    ],
+  },
 ];

@@ -16,6 +16,20 @@ const bodySchema = z.object({
       }),
     )
     .length(TOTAL_ROUNDS),
+  // Optional so a page loaded before this field existed can still submit
+  device: z
+    .object({
+      screenWidth: z.int().min(0).max(100_000),
+      screenHeight: z.int().min(0).max(100_000),
+      viewportWidth: z.int().min(0).max(100_000),
+      viewportHeight: z.int().min(0).max(100_000),
+      pixelRatio: z.number().min(0).max(100),
+      timezone: z.string().max(64),
+      language: z.string().max(35),
+      touchPoints: z.int().min(0).max(1000),
+      coarsePointer: z.boolean(),
+    })
+    .optional(),
 });
 
 export default defineEventHandler(async (event) => {
@@ -63,13 +77,32 @@ export default defineEventHandler(async (event) => {
     });
   }
 
+  const info = getRequestInfo(event);
+
   const [, rankResult] = await db.batch(
     [
       {
         // Re-submitting the same game is a no-op
-        sql: `INSERT OR IGNORE INTO games (id, player_name, mode, score, correct, rounds)
-            VALUES (?, ?, 'standard', ?, ?, ?)`,
-        args: [body.id, body.name, score, correct, JSON.stringify(body.rounds)],
+        sql: `INSERT OR IGNORE INTO games (
+                id, player_name, mode, score, correct, rounds, duration_ms,
+                ip, user_agent, accept_language, country, region, city, device
+              )
+              VALUES (?, ?, 'standard', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        args: [
+          body.id,
+          body.name,
+          score,
+          correct,
+          JSON.stringify(body.rounds),
+          Math.round(elapsedMs),
+          info.ip,
+          info.userAgent,
+          info.acceptLanguage,
+          info.country,
+          info.region,
+          info.city,
+          body.device ? JSON.stringify(body.device) : null,
+        ],
       },
       {
         // Rank and score of what was saved first, if this is a re-submission
