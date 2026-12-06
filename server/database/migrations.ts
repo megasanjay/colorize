@@ -31,4 +31,16 @@ export const migrations: Migration[] = [
       `CREATE INDEX IF NOT EXISTS games_mode_score_idx ON games (mode, score DESC, created_at)`,
     ],
   },
+  {
+    id: 2,
+    name: "create game sessions",
+    // One row per game the server has started; scores can only be sent for these
+    statements: [
+      `CREATE TABLE game_sessions (
+        id         TEXT PRIMARY KEY,
+        started_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+      )`,
+      `CREATE INDEX game_sessions_started_at_idx ON game_sessions (started_at)`,
+    ],
+  },
 ];

@@ -110,3 +110,24 @@ export const summarizeRounds = (rounds: Pick<RoundInfo, "result">[]) => {
   }
   return lines.join("\n");
 };
+
+/** The "3, 2, 1" before the first round */
+export const COUNTDOWN_FROM = 3;
+export const COUNTDOWN_STEP_MS = 650;
+
+/**
+ * The least time a game with these rounds can take, in milliseconds,
+ * countdown included. A correct round's score says how much of its timer was
+ * left (see scoreForRound), so it also says how much time was used at least.
+ */
+export const minGameDurationMs = (
+  rounds: Pick<RoundInfo, "result" | "score">[],
+) =>
+  rounds.reduce((total, r, i) => {
+    const { timeLimitMs, multiplier } = DIFFICULTIES[difficultyForRound(i + 1)];
+    if (r.result === "timeout") return total + timeLimitMs;
+    if (r.result === "wrong") return total;
+    // percentLeft is 2k or 2k+1, so under 2k+2 percent of the time was left
+    const k = r.score / multiplier - 50;
+    return total + Math.max(0, timeLimitMs * (1 - (2 * k + 2) / 100));
+  }, COUNTDOWN_FROM * COUNTDOWN_STEP_MS);

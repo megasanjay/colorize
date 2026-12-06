@@ -42,6 +42,27 @@ export default defineEventHandler(async (event) => {
   const correct = body.rounds.filter((r) => r.result === "correct").length;
 
   const db = await useDb("write");
+
+  // The id must come from /api/games/start, long enough ago to play these rounds
+  const { rows } = await db.execute({
+    sql: `SELECT (julianday('now') - julianday(started_at)) * 86400000 AS elapsed_ms
+          FROM game_sessions WHERE id = ?`,
+    args: [body.id],
+  });
+  const elapsedMs = rows[0] ? Number(rows[0].elapsed_ms) : undefined;
+  if (elapsedMs === undefined) {
+    throw createError({ statusCode: 400, statusMessage: "Unknown game" });
+  }
+  if (elapsedMs > SESSION_MAX_AGE_HOURS * 3_600_000) {
+    throw createError({ statusCode: 400, statusMessage: "Game expired" });
+  }
+  if (elapsedMs + SESSION_DURATION_SLACK_MS < minGameDurationMs(body.rounds)) {
+    throw createError({
+      statusCode: 400,
+      statusMessage: "Game finished too quickly",
+    });
+  }
+
   const [, rankResult] = await db.batch(
     [
       {
@@ -51,12 +72,20 @@ export default defineEventHandler(async (event) => {
         args: [body.id, body.name, score, correct, JSON.stringify(body.rounds)],
       },
       {
-        sql: `SELECT COUNT(*) + 1 AS rank FROM games WHERE mode = 'standard' AND score > ?`,
-        args: [score],
+        // Rank and score of what was saved first, if this is a re-submission
+        sql: `SELECT score,
+                (SELECT COUNT(*) + 1 FROM games
+                 WHERE mode = 'standard' AND score > saved.score) AS rank
+              FROM games AS saved WHERE id = ?`,
+        args: [body.id],
       },
     ],
     "write",
   );
 
-  return { score, rank: Number(rankResult?.rows[0]?.rank ?? 0) };
+  const saved = rankResult?.rows[0];
+  return {
+    score: Number(saved?.score ?? score),
+    rank: Number(saved?.rank ?? 0),
+  };
 });

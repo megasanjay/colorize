@@ -8,9 +8,6 @@ const vibrate = (pattern: number | number[]) => {
   }
 };
 
-const COUNTDOWN_FROM = 3;
-const COUNTDOWN_STEP_MS = 650;
-
 export type GameStatus = "idle" | "countdown" | "playing" | "over";
 
 export const useColorGame = () => {
@@ -97,9 +94,26 @@ export const useColorGame = () => {
     finishRound(index === oddIndex.value ? "correct" : "wrong");
   };
 
+  /**
+   * Get the game's id from the server, which notes when it started so the
+   * score can be checked later. Runs during the countdown. Offline, a local id
+   * still lets the game be played and saved to history, but not submitted.
+   */
+  const fetchGameId = async () => {
+    const localId = crypto.randomUUID();
+    gameId.value = localId;
+    try {
+      const { id } = await $fetch("/api/games/start", { method: "POST" });
+      // Ignore a late answer if another game has started since
+      if (gameId.value === localId) gameId.value = id;
+    } catch {
+      // Keep the local id
+    }
+  };
+
   const start = () => {
     stopTimers();
-    gameId.value = crypto.randomUUID();
+    void fetchGameId();
     rounds.value = [];
     round.value = 1;
     lastResult.value = null;
