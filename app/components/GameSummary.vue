@@ -33,6 +33,8 @@ const submitScore = async () => {
         rounds: props.rounds.map((r) => ({
           pick: r.pick ?? null,
           ms: r.ms ?? 0,
+          tap: r.tap ?? null,
+          trail: r.trail,
         })),
         device: getDeviceInfo(),
       },

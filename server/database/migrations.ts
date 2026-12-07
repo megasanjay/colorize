@@ -69,4 +69,15 @@ export const migrations: Migration[] = [
     // Sessions from before this have none and can no longer be submitted.
     statements: [`ALTER TABLE game_sessions ADD COLUMN seed TEXT`],
   },
+  {
+    id: 5,
+    name: "add pointer input and flags to games",
+    statements: [
+      // JSON per round: how each circle was picked and the pointer's path
+      `ALTER TABLE games ADD COLUMN input TEXT`,
+      // JSON array of reasons the game looks automated; flagged games stay
+      // off the leaderboard. Null when nothing was found.
+      `ALTER TABLE games ADD COLUMN flags TEXT`,
+    ],
+  },
 ];

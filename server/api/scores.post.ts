@@ -1,5 +1,20 @@
 import { z } from "zod";
 
+/** Pointer positions: thousandths of the grid or circle, so a little past ±1000 */
+const position = z.int().min(-100_000).max(100_000);
+
+const tapSchema = z.object({
+  type: z.enum(["mouse", "touch", "pen"]),
+  x: position,
+  y: position,
+  cx: position,
+  cy: position,
+  hold: z.int().min(0).max(600_000).nullable(),
+  width: z.number().min(0).max(10_000),
+  height: z.number().min(0).max(10_000),
+  pressure: z.number().min(0).max(1),
+});
+
 const bodySchema = z.object({
   id: z.uuid(),
   name: z
@@ -16,10 +31,23 @@ const bodySchema = z.object({
       z.object({
         pick: z.int().min(0).nullable(),
         ms: z.int().min(0),
+        tap: tapSchema.nullable().optional(),
+        // Flattened [ms, x, y, ...] samples
+        trail: z
+          .array(position)
+          .max(MAX_TRAIL_SAMPLES_PER_ROUND * 3)
+          .refine((trail) => trail.length % 3 === 0)
+          .optional(),
       }),
     )
     .min(1)
-    .max(ENDLESS_MAX_ROUNDS),
+    .max(ENDLESS_MAX_ROUNDS)
+    .refine(
+      (rounds) =>
+        rounds.reduce((n, r) => n + (r.trail?.length ?? 0), 0) <=
+        MAX_TRAIL_SAMPLES_PER_GAME * 3,
+      "Too much pointer data",
+    ),
   // Optional so a page loaded before this field existed can still submit
   device: z
     .object({
@@ -69,6 +97,10 @@ export default defineEventHandler(async (event) => {
     });
   }
 
+  // Never rejected for these: a flagged game is saved but kept off the leaderboard
+  const flags = inputFlags(rounds.map((r, i) => ({ ...r, ...body.rounds[i] })));
+  const input = body.rounds.map(({ tap, trail }) => ({ tap, trail }));
+
   const score = rounds.reduce((sum, r) => sum + r.score, 0);
   const correct = rounds.filter((r) => r.result === "correct").length;
 
@@ -80,9 +112,10 @@ export default defineEventHandler(async (event) => {
         // Re-submitting the same game is a no-op
         sql: `INSERT OR IGNORE INTO games (
                 id, player_name, mode, score, correct, rounds, duration_ms,
-                ip, user_agent, accept_language, country, region, city, device
+                ip, user_agent, accept_language, country, region, city, device,
+                input, flags
               )
-              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         args: [
           body.id,
           body.name,
@@ -98,13 +131,17 @@ export default defineEventHandler(async (event) => {
           info.region,
           info.city,
           body.device ? JSON.stringify(body.device) : null,
+          JSON.stringify(input),
+          flags.length ? JSON.stringify(flags) : null,
         ],
       },
       {
-        // Rank and score of what was saved first, if this is a re-submission
+        // Rank and score of what was saved first, if this is a re-submission.
+        // A flagged game gets the rank it would have, so nothing gives it away.
         sql: `SELECT score,
                 (SELECT COUNT(*) + 1 FROM games
-                 WHERE mode = saved.mode AND score > saved.score) AS rank
+                 WHERE mode = saved.mode AND flags IS NULL
+                   AND score > saved.score) AS rank
               FROM games AS saved WHERE id = ?`,
         args: [body.id],
       },

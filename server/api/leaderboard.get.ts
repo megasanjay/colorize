@@ -11,7 +11,7 @@ export default defineEventHandler(
     const { rows } = await db.execute({
       sql: `SELECT player_name, score, correct, created_at
             FROM games
-            WHERE mode = ?
+            WHERE mode = ? AND flags IS NULL
             ORDER BY score DESC, created_at ASC
             LIMIT 50`,
       args: [mode],

@@ -154,6 +154,31 @@ export const MAX_TOTAL_SCORE = LEVELS.reduce(
   0,
 );
 
+/**
+ * How a circle was picked with a pointer. Positions are whole numbers:
+ * x and y in thousandths of the grid's width and height, from its top left;
+ * cx and cy in thousandths of the picked circle's radius, from its center.
+ */
+export interface PointerTap {
+  type: "mouse" | "touch" | "pen";
+  x: number;
+  y: number;
+  cx: number;
+  cy: number;
+  /** Milliseconds from press to release; null until the release arrives */
+  hold: number | null;
+  /** Contact size in CSS pixels and pressure (0-1), as the browser reports them */
+  width: number;
+  height: number;
+  pressure: number;
+}
+
+/** Pointer samples a round can hold: one per frame of the longest round at TRAIL_INTERVAL_MS */
+export const TRAIL_INTERVAL_MS = 33;
+export const MAX_TRAIL_SAMPLES_PER_ROUND = 160;
+/** Pointer samples a whole game can hold; later rounds go unrecorded */
+export const MAX_TRAIL_SAMPLES_PER_GAME = 9000;
+
 export interface RoundInfo {
   round: number;
   result: RoundResult;
@@ -162,6 +187,14 @@ export interface RoundInfo {
   pick?: number | null;
   /** Milliseconds from the round appearing to the pick. Missing in older saved games */
   ms?: number;
+  /** The pick's pointer details; null for a keyboard pick or a timeout */
+  tap?: PointerTap | null;
+  /**
+   * Pointer positions during the round, flattened [ms, x, y, ms, x, y, ...]
+   * in the same units as PointerTap's x and y. Missing when the game's
+   * recording budget ran out. Not kept in history.
+   */
+  trail?: number[];
   baseColor: string;
   changedColor: string;
 }

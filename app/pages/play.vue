@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useEventListener } from "@vueuse/core";
+
 usePageSeo({
   title: "Play",
   description:
@@ -39,7 +41,8 @@ watch(game.status, (status) => {
     mode: mode.value,
     totalScore: game.totalScore.value,
     correct: game.correctCount.value,
-    rounds: game.rounds.value,
+    // Pointer data is only for checking a submitted score: keep history small
+    rounds: game.rounds.value.map(({ tap, trail, ...round }) => round),
     playedAt: new Date().toISOString(),
   });
   window.umami?.track("game-over", {
@@ -82,11 +85,64 @@ const lastScore = computed(() => game.rounds.value.at(-1));
  */
 const hoverPaused = ref(false);
 
+const grid = useTemplateRef("grid");
+
+/** Thousandths of the grid's width and height, from its top left */
+const gridPosition = (event: PointerEvent) => {
+  const rect = grid.value?.getBoundingClientRect();
+  if (!rect?.width) return null;
+  return {
+    x: Math.round(((event.clientX - rect.left) / rect.width) * 1000),
+    y: Math.round(((event.clientY - rect.top) / rect.height) * 1000),
+  };
+};
+
+// The whole path, not just over the grid, so the server can see how the pointer got there
+useEventListener("pointermove", (event: PointerEvent) => {
+  if (!event.isTrusted || game.status.value !== "playing") return;
+  const position = gridPosition(event);
+  if (position) game.recordMove(position.x, position.y);
+});
+
+/** The press that made the last pick, to time how long it was held */
+let press: { pointerId: number; timeStamp: number; round: number } | null =
+  null;
+
+useEventListener("pointerup", (event: PointerEvent) => {
+  if (!press || event.pointerId !== press.pointerId) return;
+  game.setHold(press.round, Math.round(event.timeStamp - press.timeStamp));
+  press = null;
+});
+
+const describeTap = (event: PointerEvent): PointerTap => {
+  const circle = (event.currentTarget as HTMLElement).getBoundingClientRect();
+  const radius = circle.width / 2 || 1;
+  const position = gridPosition(event) ?? { x: 0, y: 0 };
+  return {
+    type:
+      event.pointerType === "touch" || event.pointerType === "pen"
+        ? event.pointerType
+        : "mouse",
+    ...position,
+    cx: Math.round(((event.clientX - circle.left - radius) / radius) * 1000),
+    cy: Math.round(((event.clientY - circle.top - radius) / radius) * 1000),
+    hold: null,
+    width: Math.round(event.width * 10) / 10,
+    height: Math.round(event.height * 10) / 10,
+    pressure: Math.round(event.pressure * 1000) / 1000,
+  };
+};
+
 // Taps made by scripts (element.click(), dispatchEvent) are not trusted: ignore them
 const onPointer = (event: PointerEvent, index: number) => {
   if (!event.isTrusted) return;
   hoverPaused.value = true;
-  game.pick(index);
+  press = {
+    pointerId: event.pointerId,
+    timeStamp: event.timeStamp,
+    round: game.round.value,
+  };
+  game.pick(index, describeTap(event));
 };
 
 const onPointerMove = (event: PointerEvent) => {
@@ -292,6 +348,7 @@ const onClick = (event: MouseEvent, index: number) => {
 
       <div class="flex flex-1 items-center justify-center py-2">
         <div
+          ref="grid"
           :key="`${game.lastResult.value?.id ?? 0}-${game.lastResult.value?.result}`"
           class="grid aspect-square w-full max-w-md touch-manipulation"
           :class="[

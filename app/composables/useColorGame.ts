@@ -44,6 +44,9 @@ export const useColorGame = (mode: Ref<GameMode>) => {
   let frame: number | undefined;
   let countdownTimer: ReturnType<typeof setInterval> | undefined;
   let roundStartedAt = 0;
+  /** This round's pointer samples; undefined when the game's budget ran out */
+  let trail: number[] | undefined;
+  let trailSamplesLeft = MAX_TRAIL_SAMPLES_PER_GAME;
 
   const stopTimers = () => {
     if (frame !== undefined) cancelAnimationFrame(frame);
@@ -69,14 +72,20 @@ export const useColorGame = (mode: Ref<GameMode>) => {
     baseColor.value = base;
     changedColor.value = odd;
 
+    // Record a round whole or not at all, so the server can tell "no movement" from "not recorded"
+    trail = trailSamplesLeft >= MAX_TRAIL_SAMPLES_PER_ROUND ? [] : undefined;
+
     timeLeft.value = 1;
     roundStartedAt = performance.now();
     stopTimers();
     frame = requestAnimationFrame(tick);
   };
 
-  /** `pick` is the circle picked, or null when time ran out */
-  const finishRound = (pick: number | null) => {
+  /**
+   * `pick` is the circle picked, or null when time ran out; `tap` is how it
+   * was picked, or null from the keyboard
+   */
+  const finishRound = (pick: number | null, tap: PointerTap | null = null) => {
     stopTimers();
     const { timeLimitMs } = config.value;
     // Whole milliseconds, the same number the server scores from
@@ -95,6 +104,8 @@ export const useColorGame = (mode: Ref<GameMode>) => {
           : 0,
       pick,
       ms: pick === null ? timeLimitMs : ms,
+      tap,
+      trail,
       baseColor: baseColor.value,
       changedColor: changedColor.value,
     });
@@ -109,9 +120,26 @@ export const useColorGame = (mode: Ref<GameMode>) => {
     newRound();
   };
 
-  const pick = (index: number) => {
+  const pick = (index: number, tap: PointerTap | null = null) => {
     if (status.value !== "playing") return;
-    finishRound(index);
+    finishRound(index, tap);
+  };
+
+  /** Note where the pointer is, in thousandths of the grid; throttled */
+  const recordMove = (x: number, y: number) => {
+    if (status.value !== "playing" || !trail) return;
+    const t = Math.round(performance.now() - roundStartedAt);
+    const lastT = trail.at(-3);
+    if (lastT !== undefined && t - lastT < TRAIL_INTERVAL_MS) return;
+    if (trail.length / 3 >= MAX_TRAIL_SAMPLES_PER_ROUND) return;
+    trail.push(t, x, y);
+    trailSamplesLeft--;
+  };
+
+  /** The pointer that picked in `roundNumber` was released after `hold` ms */
+  const setHold = (roundNumber: number, hold: number) => {
+    const tap = rounds.value.find((r) => r.round === roundNumber)?.tap;
+    if (tap && tap.hold === null) tap.hold = hold;
   };
 
   /**
@@ -141,6 +169,7 @@ export const useColorGame = (mode: Ref<GameMode>) => {
     void fetchGame();
     rounds.value = [];
     round.value = 1;
+    trailSamplesLeft = MAX_TRAIL_SAMPLES_PER_GAME;
     lastResult.value = null;
     countdown.value = COUNTDOWN_FROM;
     status.value = "countdown";
@@ -181,6 +210,8 @@ export const useColorGame = (mode: Ref<GameMode>) => {
     correctCount,
     start,
     pick,
+    recordMove,
+    setHold,
     quit,
   };
 };
