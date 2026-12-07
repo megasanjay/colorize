@@ -37,6 +37,7 @@ pnpm dev               # http://localhost:3000
 | `DATABASE_URL`               | `libsql://…` URL of the Bunny Database             |
 | `DATABASE_FULL_ACCESS_TOKEN` | Saving scores, and running migrations on first run |
 | `DATABASE_READ_ONLY_TOKEN`   | Reading the leaderboard                            |
+| `NUXT_ADMIN_TOKEN`           | Unlocking `/admin`; leave empty to turn it off     |
 
 The schema is managed by migrations in `server/database/migrations.ts`. Pending migrations run automatically the first time the server talks to the database. To change the schema, append a new migration with the next `id`; never edit one that has already run.
 
@@ -50,15 +51,21 @@ pnpm format     # Prettier (pnpm format:check in CI)
 pnpm typecheck  # vue-tsc
 ```
 
+## Admin
+
+`/admin` shows saved games with everything stored about them (IP, location, device, pointer input, fraud flags), totals, games per day, flag reasons and the busiest IPs. From there you can hide games from the leaderboard, put them back, or delete them.
+
+Set `NUXT_ADMIN_TOKEN` to a long random string (`openssl rand -hex 32`) and enter it on the page; it is kept in that browser's localStorage until you press Lock. Without the variable, the page and `/api/admin/*` answer 404.
+
 ## Project layout
 
 ```
 app/
-  pages/          index, play, leaderboard, statistics
+  pages/          index, play, leaderboard, statistics, admin
   components/     GameSummary (end-of-game screen)
   composables/    useColorGame (game loop), useGameHistory (localStorage)
 server/
-  api/            GET /api/leaderboard, POST /api/scores
+  api/            GET /api/leaderboard, POST /api/scores, /api/admin/*
   utils/db.ts     libSQL client
   database/       schema migrations and the runner
 shared/utils/     game rules shared by client and server (scoring, difficulty)

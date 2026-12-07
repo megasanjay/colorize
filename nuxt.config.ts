@@ -52,6 +52,8 @@ export default defineNuxtConfig({
   css: ["~/assets/css/main.css"],
 
   runtimeConfig: {
+    // Bearer token for /admin and /api/admin; set NUXT_ADMIN_TOKEN. Empty turns admin off.
+    adminToken: "",
     public: {
       version: pkg.version,
     },
@@ -60,6 +62,8 @@ export default defineNuxtConfig({
   routeRules: {
     // Statistics live in localStorage, so render that page on the client only
     "/statistics": { ssr: false, robots: false, sitemap: false },
+    // The token lives in localStorage, so the admin page is client-only too
+    "/admin": { ssr: false, robots: false, sitemap: false },
   },
 
   compatibilityDate: "2026-12-01",
