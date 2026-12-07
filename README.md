@@ -18,6 +18,8 @@ A correct pick earns half its points for being right and the other half for spee
 
 Colors are generated in OKLCH, a color space where equal steps look equally different. The odd circle differs only in lightness, by the same perceptual amount (ΔE) every round of a level, so no hue is easier or harder than another.
 
+Because only lightness changes, the game works with most types of color blindness. `pnpm colorblind-check` checks this: it simulates protanopia, deuteranopia, tritanopia and achromatopsia and reports how big the difference looks to each. Red-green and full color blindness see the same difference as normal vision. Tritanopia sees up to about 6% less on cyan and blue hues.
+
 When the game ends you can submit your score to the global leaderboard. Your own history is kept in the browser on the Statistics page.
 
 ## Development

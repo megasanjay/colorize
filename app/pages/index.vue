@@ -188,6 +188,15 @@ const medal = ["🥇", "🥈", "🥉"];
           </p>
         </div>
       </div>
+
+      <p class="mt-4 flex items-start gap-2 text-sm text-muted">
+        <UIcon name="i-lucide-eye" class="mt-0.5 size-4 shrink-0" />
+        <span>
+          Colorblind? You can still play. The odd circle is only lighter or
+          darker than the rest, never a different hue, so the game works with
+          most types of color blindness.
+        </span>
+      </p>
     </UContainer>
   </div>
 </template>
