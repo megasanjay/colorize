@@ -130,11 +130,23 @@ export const isCompleteGame = (
 export const scoreForRound = (config: RoundConfig, percentLeft: number) =>
   config.multiplier * (50 + Math.floor(percentLeft / 2));
 
-/** True if a correct pick in a round with this config can score this */
-export const isPossibleScore = (config: RoundConfig, score: number) =>
-  score % config.multiplier === 0 &&
-  score >= scoreForRound(config, 0) &&
-  score <= scoreForRound(config, 100);
+/** Whole percent (0-100) of a round's time left after a pick `ms` into it */
+export const percentLeftAfter = (config: RoundConfig, ms: number) =>
+  Math.max(0, Math.floor((1 - ms / config.timeLimitMs) * 100));
+
+/**
+ * Correct picks faster than this are not human: the grid has to be seen
+ * before the odd circle can be found. Well under real reaction times.
+ */
+export const MIN_PICK_MS = 100;
+
+/** A round's own random numbers, so any round can be replayed from the seed */
+export const roundRandom = (seed: string, round: number) =>
+  seededRandom(`${seed}:${round}`);
+
+/** Where the odd circle is: always the round's first random number */
+export const pickOddIndex = (random: Random, cellCount: number) =>
+  Math.floor(random() * cellCount);
 
 export const MAX_TOTAL_SCORE = LEVELS.reduce(
   (sum, level) =>
@@ -146,6 +158,10 @@ export interface RoundInfo {
   round: number;
   result: RoundResult;
   score: number;
+  /** Index of the circle picked; null on a timeout. Missing in older saved games */
+  pick?: number | null;
+  /** Milliseconds from the round appearing to the pick. Missing in older saved games */
+  ms?: number;
   baseColor: string;
   changedColor: string;
 }
@@ -189,23 +205,3 @@ export const summarizeRounds = (
 /** The "3, 2, 1" before the first round */
 export const COUNTDOWN_FROM = 3;
 export const COUNTDOWN_STEP_MS = 650;
-
-/**
- * The least time a game with these rounds can take, in milliseconds,
- * countdown included. A correct round's score says how much of its timer was
- * left (see scoreForRound), so it also says how much time was used at least.
- */
-export const minGameDurationMs = (
-  mode: GameMode,
-  rounds: Pick<RoundInfo, "result" | "score">[],
-) => {
-  const configs = roundConfigs(mode, rounds);
-  return rounds.reduce((total, r, i) => {
-    const { timeLimitMs, multiplier } = configs[i]!;
-    if (r.result === "timeout") return total + timeLimitMs;
-    if (r.result === "wrong") return total;
-    // percentLeft is 2k or 2k+1, so under 2k+2 percent of the time was left
-    const k = r.score / multiplier - 50;
-    return total + Math.max(0, timeLimitMs * (1 - (2 * k + 2) / 100));
-  }, COUNTDOWN_FROM * COUNTDOWN_STEP_MS);
-};

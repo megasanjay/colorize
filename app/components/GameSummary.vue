@@ -30,7 +30,10 @@ const submitScore = async () => {
         id: props.gameId,
         mode: props.mode,
         name: playerName.value.trim(),
-        rounds: props.rounds.map((r) => ({ result: r.result, score: r.score })),
+        rounds: props.rounds.map((r) => ({
+          pick: r.pick ?? null,
+          ms: r.ms ?? 0,
+        })),
         device: getDeviceInfo(),
       },
     });

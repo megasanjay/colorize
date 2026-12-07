@@ -82,7 +82,9 @@ const lastScore = computed(() => game.rounds.value.at(-1));
  */
 const hoverPaused = ref(false);
 
-const onPointer = (index: number) => {
+// Taps made by scripts (element.click(), dispatchEvent) are not trusted: ignore them
+const onPointer = (event: PointerEvent, index: number) => {
+  if (!event.isTrusted) return;
   hoverPaused.value = true;
   game.pick(index);
 };
@@ -95,7 +97,7 @@ const onPointerMove = (event: PointerEvent) => {
 
 // Keyboard activation (Enter/Space) fires click with detail 0; taps use pointerdown
 const onClick = (event: MouseEvent, index: number) => {
-  if (event.detail === 0) game.pick(index);
+  if (event.isTrusted && event.detail === 0) game.pick(index);
 };
 </script>
 
@@ -316,7 +318,7 @@ const onClick = (event: MouseEvent, index: number) => {
                   : game.baseColor.value,
             }"
             :aria-label="`Circle ${i}`"
-            @pointerdown.prevent="onPointer(i - 1)"
+            @pointerdown.prevent="onPointer($event, i - 1)"
             @click="onClick($event, i - 1)"
           />
         </div>

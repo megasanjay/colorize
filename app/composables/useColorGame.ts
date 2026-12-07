@@ -1,7 +1,3 @@
-const randomInt = (max: number) => {
-  return Math.floor(Math.random() * max);
-};
-
 const vibrate = (pattern: number | number[]) => {
   if (typeof navigator !== "undefined" && "vibrate" in navigator) {
     navigator.vibrate(pattern);
@@ -16,6 +12,8 @@ export const useColorGame = (mode: Ref<GameMode>) => {
   const round = ref(1);
   const rounds = ref<RoundInfo[]>([]);
   const gameId = ref("");
+  /** Every round's colors and odd circle come from this, so the server can replay them */
+  const seed = ref("");
 
   const baseColor = ref("#000000");
   const changedColor = ref("#ffffff");
@@ -58,17 +56,18 @@ export const useColorGame = (mode: Ref<GameMode>) => {
     const elapsed = now - roundStartedAt;
     timeLeft.value = Math.max(0, 1 - elapsed / config.value.timeLimitMs);
     if (timeLeft.value <= 0) {
-      finishRound("timeout");
+      finishRound(null);
       return;
     }
     frame = requestAnimationFrame(tick);
   };
 
   const newRound = () => {
-    const { base, odd } = colorPair(config.value.colorDelta);
+    const random = roundRandom(seed.value, round.value);
+    oddIndex.value = pickOddIndex(random, cellCount.value);
+    const { base, odd } = colorPair(config.value.colorDelta, random);
     baseColor.value = base;
     changedColor.value = odd;
-    oddIndex.value = randomInt(cellCount.value);
 
     timeLeft.value = 1;
     roundStartedAt = performance.now();
@@ -76,14 +75,26 @@ export const useColorGame = (mode: Ref<GameMode>) => {
     frame = requestAnimationFrame(tick);
   };
 
-  const finishRound = (result: RoundResult) => {
+  /** `pick` is the circle picked, or null when time ran out */
+  const finishRound = (pick: number | null) => {
     stopTimers();
-    const percentLeft = Math.floor(timeLeft.value * 100);
+    const { timeLimitMs } = config.value;
+    // Whole milliseconds, the same number the server scores from
+    const ms = Math.min(
+      timeLimitMs,
+      Math.round(performance.now() - roundStartedAt),
+    );
+    const result: RoundResult =
+      pick === null ? "timeout" : pick === oddIndex.value ? "correct" : "wrong";
     rounds.value.push({
       round: round.value,
       result,
       score:
-        result === "correct" ? scoreForRound(config.value, percentLeft) : 0,
+        result === "correct"
+          ? scoreForRound(config.value, percentLeftAfter(config.value, ms))
+          : 0,
+      pick,
+      ms: pick === null ? timeLimitMs : ms,
       baseColor: baseColor.value,
       changedColor: changedColor.value,
     });
@@ -100,29 +111,34 @@ export const useColorGame = (mode: Ref<GameMode>) => {
 
   const pick = (index: number) => {
     if (status.value !== "playing") return;
-    finishRound(index === oddIndex.value ? "correct" : "wrong");
+    finishRound(index);
   };
 
   /**
-   * Get the game's id from the server, which notes when it started so the
-   * score can be checked later. Runs during the countdown. Offline, a local id
-   * still lets the game be played and saved to history, but not submitted.
+   * Get the game's id and seed from the server, which notes when it started
+   * so the score can be checked later. Runs during the countdown. Offline, or
+   * if the answer comes after the first round, a local id and seed still let
+   * the game be played and saved to history, but not submitted.
    */
-  const fetchGameId = async () => {
+  const fetchGame = async () => {
     const localId = crypto.randomUUID();
     gameId.value = localId;
+    seed.value = crypto.randomUUID();
     try {
-      const { id } = await $fetch("/api/games/start", { method: "POST" });
-      // Ignore a late answer if another game has started since
-      if (gameId.value === localId) gameId.value = id;
+      const game = await $fetch("/api/games/start", { method: "POST" });
+      // The seed can't change once rounds are drawn, or for another game
+      if (gameId.value === localId && status.value === "countdown") {
+        gameId.value = game.id;
+        seed.value = game.seed;
+      }
     } catch {
-      // Keep the local id
+      // Keep the local id and seed
     }
   };
 
   const start = () => {
     stopTimers();
-    void fetchGameId();
+    void fetchGame();
     rounds.value = [];
     round.value = 1;
     lastResult.value = null;

@@ -10,11 +10,12 @@ const bodySchema = z.object({
     .refine((name) => !isOffensiveName(name), OFFENSIVE_NAME_MESSAGE),
   // Optional so a page loaded before endless mode existed can still submit
   mode: z.enum(GAME_MODES).default("standard"),
+  // Only the picks: the server replays the rounds and scores them itself
   rounds: z
     .array(
       z.object({
-        result: z.enum(["correct", "wrong", "timeout"]),
-        score: z.int().min(0),
+        pick: z.int().min(0).nullable(),
+        ms: z.int().min(0),
       }),
     )
     .min(1)
@@ -38,52 +39,38 @@ const bodySchema = z.object({
 export default defineEventHandler(async (event) => {
   const body = await readValidatedBody(event, bodySchema.parse);
 
-  if (!isCompleteGame(body.mode, body.rounds)) {
-    throw createError({ statusCode: 400, statusMessage: "Incomplete game" });
-  }
-
-  // Each round's score must be one the game could have produced
-  const configs = roundConfigs(body.mode, body.rounds);
-  body.rounds.forEach((r, i) => {
-    const valid =
-      r.result === "correct"
-        ? isPossibleScore(configs[i]!, r.score)
-        : r.score === 0;
-    if (!valid) {
-      throw createError({
-        statusCode: 400,
-        statusMessage: `Invalid score for round ${i + 1}`,
-      });
-    }
-  });
-
-  const score = body.rounds.reduce((sum, r) => sum + r.score, 0);
-  const correct = body.rounds.filter((r) => r.result === "correct").length;
-
   const db = await useDb("write");
 
-  // The id must come from /api/games/start, long enough ago to play these rounds
+  // The id must come from /api/games/start, and the rounds are drawn from its seed
   const { rows } = await db.execute({
-    sql: `SELECT (julianday('now') - julianday(started_at)) * 86400000 AS elapsed_ms
+    sql: `SELECT seed, (julianday('now') - julianday(started_at)) * 86400000 AS elapsed_ms
           FROM game_sessions WHERE id = ?`,
     args: [body.id],
   });
-  const elapsedMs = rows[0] ? Number(rows[0].elapsed_ms) : undefined;
-  if (elapsedMs === undefined) {
+  const session = rows[0];
+  if (!session?.seed) {
     throw createError({ statusCode: 400, statusMessage: "Unknown game" });
   }
+  const elapsedMs = Number(session.elapsed_ms);
   if (elapsedMs > SESSION_MAX_AGE_HOURS * 3_600_000) {
     throw createError({ statusCode: 400, statusMessage: "Game expired" });
   }
-  if (
-    elapsedMs + SESSION_DURATION_SLACK_MS <
-    minGameDurationMs(body.mode, body.rounds)
-  ) {
+
+  const rounds = replayGame(body.mode, String(session.seed), body.rounds);
+
+  if (!isCompleteGame(body.mode, rounds)) {
+    throw createError({ statusCode: 400, statusMessage: "Incomplete game" });
+  }
+  // The picks' times can't add up to more time than has passed since the start
+  if (elapsedMs + SESSION_DURATION_SLACK_MS < playTimeMs(rounds)) {
     throw createError({
       statusCode: 400,
       statusMessage: "Game finished too quickly",
     });
   }
+
+  const score = rounds.reduce((sum, r) => sum + r.score, 0);
+  const correct = rounds.filter((r) => r.result === "correct").length;
 
   const info = getRequestInfo(event);
 
@@ -102,7 +89,7 @@ export default defineEventHandler(async (event) => {
           body.mode,
           score,
           correct,
-          JSON.stringify(body.rounds),
+          JSON.stringify(rounds),
           Math.round(elapsedMs),
           info.ip,
           info.userAgent,

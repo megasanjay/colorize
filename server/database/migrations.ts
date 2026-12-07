@@ -62,4 +62,11 @@ export const migrations: Migration[] = [
       `CREATE INDEX games_ip_idx ON games (ip)`,
     ],
   },
+  {
+    id: 4,
+    name: "add seed to game sessions",
+    // The seed every round is drawn from, so the server can replay the game.
+    // Sessions from before this have none and can no longer be submitted.
+    statements: [`ALTER TABLE game_sessions ADD COLUMN seed TEXT`],
+  },
 ];

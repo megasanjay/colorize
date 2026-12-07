@@ -35,13 +35,17 @@ const toHex = (rgb: Rgb) =>
 /**
  * A random base color and an "odd" color that differs only in lightness by
  * `delta`. Both share hue and chroma, reduced if needed so both fit in sRGB.
+ * Pass `random` to make the pair from a seed.
  */
-export const colorPair = (delta: number) => {
-  const hue = Math.random() * 360;
-  const L = 0.5 + Math.random() * 0.3;
-  const oddL = Math.random() < 0.5 ? L + delta : L - delta;
+export const colorPair = (
+  delta: number,
+  random: () => number = Math.random,
+) => {
+  const hue = random() * 360;
+  const L = 0.5 + random() * 0.3;
+  const oddL = random() < 0.5 ? L + delta : L - delta;
 
-  let chroma = 0.08 + Math.random() * 0.08;
+  let chroma = 0.08 + random() * 0.08;
   while (
     chroma > 0 &&
     !(
