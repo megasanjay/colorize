@@ -5,7 +5,24 @@ usePageSeo({
     "The top Colorize players. See who has the sharpest eyes and fastest fingers.",
 });
 
+const route = useRoute();
+const router = useRouter();
+
+const mode = computed<GameMode>({
+  get: () => (route.query.mode === "endless" ? "endless" : "standard"),
+  set: (value) => {
+    void router.replace({
+      query: { ...route.query, mode: value === "endless" ? value : undefined },
+    });
+  },
+});
+const modeTabs = [
+  { label: "Standard", value: "standard", icon: "i-lucide-layers" },
+  { label: "Endless", value: "endless", icon: "i-lucide-infinity" },
+];
+
 const { data, status, error, refresh } = await useFetch("/api/leaderboard", {
+  query: { mode },
   default: () => [],
 });
 const playerName = usePlayerName();
@@ -23,6 +40,11 @@ const isMe = (name: string) =>
   !!playerName.value &&
   name.toLowerCase() === playerName.value.trim().toLowerCase();
 
+const playLink = computed(() => ({
+  path: "/play",
+  query: mode.value === "endless" ? { mode: mode.value } : {},
+}));
+
 const medal = ["🥇", "🥈", "🥉"];
 const podiumHeight = ["h-28", "h-20", "h-16"];
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
@@ -36,7 +58,9 @@ const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
           Leaderboard
         </h1>
         <p class="mt-1 text-muted">
-          Top {{ data.length || 50 }} games of all time.
+          Top {{ data.length || 50 }}
+          {{ mode === "endless" ? "endless runs" : "games" }}
+          of all time.
         </p>
       </div>
       <UButton
@@ -48,6 +72,8 @@ const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
         @click="refresh()"
       />
     </div>
+
+    <UTabs v-model="mode" :items="modeTabs" :content="false" class="mb-6" />
 
     <UAlert
       v-if="error"
@@ -63,7 +89,7 @@ const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
       icon="i-lucide-trophy"
       title="No scores yet"
       description="Be the first name on the board."
-      :actions="[{ label: 'Play', icon: 'i-lucide-play', to: '/play' }]"
+      :actions="[{ label: 'Play', icon: 'i-lucide-play', to: playLink }]"
     />
 
     <template v-else>
@@ -141,7 +167,8 @@ const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
               </UBadge>
             </p>
             <p class="text-xs text-muted">
-              {{ entry.correct }}/{{ TOTAL_ROUNDS }} correct ·
+              {{ entry.correct
+              }}{{ mode === "standard" ? `/${TOTAL_ROUNDS}` : "" }} correct ·
               {{ dateFormat.format(new Date(entry.createdAt)) }}
             </p>
           </div>
@@ -154,7 +181,7 @@ const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
     <div class="mt-8 flex justify-center">
       <UButton
-        to="/play"
+        :to="playLink"
         size="lg"
         icon="i-lucide-play"
         class="rounded-full px-6"

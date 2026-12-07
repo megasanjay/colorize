@@ -12,9 +12,13 @@ export const useGameHistory = () => {
     storageOptions,
   );
 
-  const bestScore = computed(() =>
-    games.value.reduce((best, g) => Math.max(best, g.totalScore), 0),
-  );
+  const bestScores = computed(() => {
+    const best: Record<GameMode, number> = { standard: 0, endless: 0 };
+    for (const g of games.value) {
+      best[g.mode] = Math.max(best[g.mode], g.totalScore);
+    }
+    return best;
+  });
 
   const record = (game: GameRecord) => {
     games.value = [game, ...games.value.filter((g) => g.id !== game.id)].slice(
@@ -27,7 +31,7 @@ export const useGameHistory = () => {
     games.value = [];
   };
 
-  return { games, bestScore, record, clear };
+  return { games, bestScores, record, clear };
 };
 
 export const usePlayerName = () => {

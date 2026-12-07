@@ -2,12 +2,30 @@
 usePageSeo({
   title: "Play",
   description:
-    "15 rounds, three levels, one timer. Find the odd color out as fast as you can.",
+    "15 rounds, three levels, one timer, or an endless run that gets harder every pick. Find the odd color out as fast as you can.",
 });
 
-const game = useColorGame();
-const { record, bestScore } = useGameHistory();
+const route = useRoute();
+const router = useRouter();
+
+// ?mode=endless links straight to endless mode
+const mode = computed<GameMode>({
+  get: () => (route.query.mode === "endless" ? "endless" : "standard"),
+  set: (value) => {
+    void router.replace({
+      query: { ...route.query, mode: value === "endless" ? value : undefined },
+    });
+  },
+});
+const modeTabs = [
+  { label: "Standard", value: "standard", icon: "i-lucide-layers" },
+  { label: "Endless", value: "endless", icon: "i-lucide-infinity" },
+];
+
+const game = useColorGame(mode);
+const { record, bestScores } = useGameHistory();
 const gameActive = useGameActive();
+const bestScore = computed(() => bestScores.value[mode.value]);
 
 const isNewBest = ref(false);
 
@@ -18,13 +36,16 @@ watch(game.status, (status) => {
   isNewBest.value = game.totalScore.value > bestScore.value;
   record({
     id: game.gameId.value,
-    mode: "standard",
+    mode: mode.value,
     totalScore: game.totalScore.value,
     correct: game.correctCount.value,
     rounds: game.rounds.value,
     playedAt: new Date().toISOString(),
   });
-  window.umami?.track("game-over", { score: game.totalScore.value });
+  window.umami?.track("game-over", {
+    mode: mode.value,
+    score: game.totalScore.value,
+  });
 });
 
 onBeforeUnmount(() => {
@@ -41,11 +62,16 @@ const levelColor = {
   medium: "warning",
   hard: "error",
 } as const;
-const gapClass = {
-  easy: "gap-4 sm:gap-5",
-  medium: "gap-3 sm:gap-4",
-  hard: "gap-2.5 sm:gap-3",
-} as const;
+// Smaller gaps as the grid grows
+const gapClass: Record<number, string> = {
+  3: "gap-4 sm:gap-5",
+  4: "gap-3 sm:gap-4",
+  5: "gap-2.5 sm:gap-3",
+  6: "gap-2 sm:gap-2.5",
+};
+
+/** Endless mode's hardest round, for the start screen */
+const endlessLimit = endlessConfig(Infinity);
 
 const lastScore = computed(() => game.rounds.value.at(-1));
 
@@ -96,12 +122,26 @@ const onClick = (event: MouseEvent, index: number) => {
         <h1 class="text-4xl font-black tracking-tight text-highlighted">
           Ready?
         </h1>
-        <p class="mt-3 text-toned">
+        <p v-if="mode === 'standard'" class="mt-3 text-toned">
           {{ TOTAL_ROUNDS }} rounds. Tap the odd color before the bar runs out.
+        </p>
+        <p v-else class="mt-3 text-toned">
+          Colors get closer with every correct pick. {{ ENDLESS_LIVES }} misses
+          and you're out.
         </p>
       </div>
 
-      <div class="flex flex-wrap justify-center gap-2">
+      <UTabs
+        v-model="mode"
+        :items="modeTabs"
+        :content="false"
+        class="w-full max-w-xs"
+      />
+
+      <div
+        v-if="mode === 'standard'"
+        class="flex flex-wrap justify-center gap-2"
+      >
         <UBadge
           v-for="(d, key) in DIFFICULTIES"
           :key="key"
@@ -111,6 +151,17 @@ const onClick = (event: MouseEvent, index: number) => {
         >
           {{ d.label }} · {{ d.size }}×{{ d.size }} ·
           {{ d.timeLimitMs / 1000 }}s
+        </UBadge>
+      </div>
+      <div v-else class="flex flex-wrap justify-center gap-2">
+        <UBadge color="error" variant="subtle" size="lg" icon="i-lucide-heart">
+          {{ ENDLESS_LIVES }} lives
+        </UBadge>
+        <UBadge color="neutral" variant="subtle" size="lg">
+          Grid up to {{ endlessLimit.size }}×{{ endlessLimit.size }}
+        </UBadge>
+        <UBadge color="neutral" variant="subtle" size="lg">
+          Down to {{ endlessLimit.timeLimitMs / 1000 }}s
         </UBadge>
       </div>
 
@@ -154,14 +205,41 @@ const onClick = (event: MouseEvent, index: number) => {
       class="flex flex-1 flex-col gap-4 select-none"
     >
       <div class="flex items-center justify-between gap-3">
-        <div class="flex items-center gap-2">
+        <div v-if="mode === 'endless'" class="flex items-center gap-2">
+          <span class="text-sm font-semibold text-highlighted tabular-nums">
+            {{ game.round.value }}
+          </span>
+          <span
+            class="flex gap-0.5"
+            role="img"
+            :aria-label="`${game.lives.value} of ${ENDLESS_LIVES} lives left`"
+          >
+            <UIcon
+              v-for="i in ENDLESS_LIVES"
+              :key="i"
+              :name="
+                i <= game.lives.value ? 'i-lucide-heart' : 'i-lucide-heart-off'
+              "
+              class="size-4"
+              :class="i <= game.lives.value ? 'text-error' : 'text-dimmed'"
+            />
+          </span>
+          <UBadge
+            :label="`ΔE ${(game.config.value.colorDelta * 100).toFixed(1)}`"
+            title="How different the odd color is"
+            color="neutral"
+            variant="subtle"
+            class="tabular-nums"
+          />
+        </div>
+        <div v-else class="flex items-center gap-2">
           <span class="text-sm font-semibold text-highlighted tabular-nums">
             {{ game.round.value
             }}<span class="text-muted">/{{ TOTAL_ROUNDS }}</span>
           </span>
           <UBadge
             :key="game.difficulty.value"
-            :label="game.config.value.label"
+            :label="DIFFICULTIES[game.difficulty.value].label"
             :color="levelColor[game.difficulty.value]"
             variant="subtle"
             class="animate-pop"
@@ -215,7 +293,7 @@ const onClick = (event: MouseEvent, index: number) => {
           :key="`${game.lastResult.value?.id ?? 0}-${game.lastResult.value?.result}`"
           class="grid aspect-square w-full max-w-md touch-manipulation"
           :class="[
-            gapClass[game.difficulty.value],
+            gapClass[game.config.value.size],
             game.lastResult.value && game.lastResult.value.result !== 'correct'
               ? 'animate-shake'
               : '',
@@ -259,6 +337,7 @@ const onClick = (event: MouseEvent, index: number) => {
 
     <GameSummary
       v-else
+      :mode="mode"
       :game-id="game.gameId.value"
       :rounds="game.rounds.value"
       :total-score="game.totalScore.value"

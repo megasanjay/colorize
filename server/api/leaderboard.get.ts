@@ -1,13 +1,21 @@
+import { z } from "zod";
+
+const querySchema = z.object({
+  mode: z.enum(GAME_MODES).default("standard"),
+});
+
 export default defineEventHandler(
   async (event): Promise<LeaderboardEntry[]> => {
+    const { mode } = await getValidatedQuery(event, querySchema.parse);
     const db = await useDb("read");
-    const { rows } = await db.execute(`
-    SELECT player_name, score, correct, created_at
-    FROM games
-    WHERE mode = 'standard'
-    ORDER BY score DESC, created_at ASC
-    LIMIT 50
-  `);
+    const { rows } = await db.execute({
+      sql: `SELECT player_name, score, correct, created_at
+            FROM games
+            WHERE mode = ?
+            ORDER BY score DESC, created_at ASC
+            LIMIT 50`,
+      args: [mode],
+    });
 
     setResponseHeader(event, "Cache-Control", "public, max-age=10");
 

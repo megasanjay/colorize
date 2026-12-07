@@ -1,5 +1,6 @@
 <script setup lang="ts">
 const props = defineProps<{
+  mode: GameMode;
   gameId: string;
   rounds: RoundInfo[];
   totalScore: number;
@@ -27,6 +28,7 @@ const submitScore = async () => {
       method: "POST",
       body: {
         id: props.gameId,
+        mode: props.mode,
         name: playerName.value.trim(),
         rounds: props.rounds.map((r) => ({ result: r.result, score: r.score })),
         device: getDeviceInfo(),
@@ -34,7 +36,7 @@ const submitScore = async () => {
     });
     submitted.value = { rank: result.rank };
     toast.add({
-      title: `You're #${result.rank} on the leaderboard!`,
+      title: `You're #${result.rank} on the ${props.mode === "endless" ? "endless " : ""}leaderboard!`,
       icon: "i-lucide-trophy",
       color: "success",
     });
@@ -52,7 +54,7 @@ const submitScore = async () => {
 };
 
 const accuracy = computed(() =>
-  Math.round((props.correct / TOTAL_ROUNDS) * 100),
+  Math.round((props.correct / Math.max(1, props.rounds.length)) * 100),
 );
 const bestStreak = computed(() => {
   let best = 0;
@@ -64,16 +66,44 @@ const bestStreak = computed(() => {
   return best;
 });
 
-const stats = computed(() => [
-  { label: "Correct", value: `${props.correct}/${TOTAL_ROUNDS}` },
-  { label: "Accuracy", value: `${accuracy.value}%` },
-  { label: "Best streak", value: bestStreak.value },
-]);
+/** Smallest color difference picked correctly, as ΔE; endless mode only */
+const finestDelta = computed(() => {
+  const configs = roundConfigs(props.mode, props.rounds);
+  const deltas = props.rounds
+    .map((r, i) => (r.result === "correct" ? configs[i]!.colorDelta : Infinity))
+    .filter(Number.isFinite);
+  return deltas.length ? (Math.min(...deltas) * 100).toFixed(1) : "–";
+});
+
+const stats = computed(() =>
+  props.mode === "standard"
+    ? [
+        { label: "Correct", value: `${props.correct}/${TOTAL_ROUNDS}` },
+        { label: "Accuracy", value: `${accuracy.value}%` },
+        { label: "Best streak", value: bestStreak.value },
+      ]
+    : [
+        { label: "Correct", value: props.correct },
+        { label: "Finest ΔE", value: finestDelta.value },
+        { label: "Best streak", value: bestStreak.value },
+      ],
+);
+
+/** Endless runs get one emoji line per this many rounds */
+const ENDLESS_ROUNDS_PER_LINE = 10;
+
+const summary = computed(() =>
+  props.mode === "standard"
+    ? summarizeRounds(props.rounds)
+    : summarizeRounds(props.rounds, ENDLESS_ROUNDS_PER_LINE),
+);
 
 const shareText = computed(() =>
   [
-    `Colorize · ${props.totalScore.toLocaleString()} pts (${props.correct}/${TOTAL_ROUNDS})`,
-    summarizeRounds(props.rounds),
+    props.mode === "standard"
+      ? `Colorize · ${props.totalScore.toLocaleString()} pts (${props.correct}/${TOTAL_ROUNDS})`
+      : `Colorize Endless · ${props.totalScore.toLocaleString()} pts (${props.correct} correct, ΔE ${finestDelta.value})`,
+    summary.value,
     window.location.origin,
   ].join("\n"),
 );
@@ -121,21 +151,39 @@ const resultMeta: Record<
   },
 };
 
-const levels = computed(() =>
-  (Object.keys(DIFFICULTIES) as Difficulty[]).map((key) => {
-    const rounds = props.rounds.filter(
-      (r) => difficultyForRound(r.round) === key,
-    );
-    const correct = rounds.filter((r) => r.result === "correct").length;
-    const score = rounds.reduce((s, r) => s + r.score, 0);
-    return {
-      label: DIFFICULTIES[key].label,
-      value: key,
-      description: `${correct}/${rounds.length} · ${score.toLocaleString()} pts`,
+const describe = (rounds: RoundInfo[]) => {
+  const correct = rounds.filter((r) => r.result === "correct").length;
+  const score = rounds.reduce((s, r) => s + r.score, 0);
+  return `${correct}/${rounds.length} · ${score.toLocaleString()} pts`;
+};
+
+// Standard: one group per level. Endless: one per line of the emoji summary.
+const levels = computed(() => {
+  if (props.mode === "standard") {
+    return LEVELS.map((key) => {
+      const rounds = props.rounds.filter(
+        (r) => difficultyForRound(r.round) === key,
+      );
+      return {
+        label: DIFFICULTIES[key].label,
+        value: key,
+        description: describe(rounds),
+        rounds,
+      };
+    });
+  }
+  const groups = [];
+  for (let i = 0; i < props.rounds.length; i += ENDLESS_ROUNDS_PER_LINE) {
+    const rounds = props.rounds.slice(i, i + ENDLESS_ROUNDS_PER_LINE);
+    groups.push({
+      label: `Rounds ${i + 1}–${i + rounds.length}`,
+      value: String(i),
+      description: describe(rounds),
       rounds,
-    };
-  }),
-);
+    });
+  }
+  return groups;
+});
 </script>
 
 <template>
@@ -175,7 +223,7 @@ const levels = computed(() =>
         <pre
           class="mt-6 font-sans text-2xl leading-tight tracking-[0.15em]"
           aria-label="Round results"
-          >{{ summarizeRounds(rounds) }}</pre>
+          >{{ summary }}</pre>
 
         <div class="mx-auto mt-6 grid max-w-sm grid-cols-2 gap-3">
           <UButton
@@ -218,7 +266,10 @@ const levels = computed(() =>
           <span class="font-bold text-highlighted">#{{ submitted.rank }}</span>.
         </p>
         <UButton
-          to="/leaderboard"
+          :to="{
+            path: '/leaderboard',
+            query: mode === 'endless' ? { mode } : {},
+          }"
           color="neutral"
           variant="subtle"
           trailing-icon="i-lucide-arrow-right"

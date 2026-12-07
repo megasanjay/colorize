@@ -8,6 +8,8 @@ const bodySchema = z.object({
     .min(1)
     .max(24)
     .refine((name) => !isOffensiveName(name), OFFENSIVE_NAME_MESSAGE),
+  // Optional so a page loaded before endless mode existed can still submit
+  mode: z.enum(GAME_MODES).default("standard"),
   rounds: z
     .array(
       z.object({
@@ -15,7 +17,8 @@ const bodySchema = z.object({
         score: z.int().min(0),
       }),
     )
-    .length(TOTAL_ROUNDS),
+    .min(1)
+    .max(ENDLESS_MAX_ROUNDS),
   // Optional so a page loaded before this field existed can still submit
   device: z
     .object({
@@ -35,14 +38,16 @@ const bodySchema = z.object({
 export default defineEventHandler(async (event) => {
   const body = await readValidatedBody(event, bodySchema.parse);
 
+  if (!isCompleteGame(body.mode, body.rounds)) {
+    throw createError({ statusCode: 400, statusMessage: "Incomplete game" });
+  }
+
   // Each round's score must be one the game could have produced
+  const configs = roundConfigs(body.mode, body.rounds);
   body.rounds.forEach((r, i) => {
-    const { multiplier } = DIFFICULTIES[difficultyForRound(i + 1)];
     const valid =
       r.result === "correct"
-        ? r.score % multiplier === 0 &&
-          r.score >= minRoundScore(i + 1) &&
-          r.score <= maxRoundScore(i + 1)
+        ? isPossibleScore(configs[i]!, r.score)
         : r.score === 0;
     if (!valid) {
       throw createError({
@@ -70,7 +75,10 @@ export default defineEventHandler(async (event) => {
   if (elapsedMs > SESSION_MAX_AGE_HOURS * 3_600_000) {
     throw createError({ statusCode: 400, statusMessage: "Game expired" });
   }
-  if (elapsedMs + SESSION_DURATION_SLACK_MS < minGameDurationMs(body.rounds)) {
+  if (
+    elapsedMs + SESSION_DURATION_SLACK_MS <
+    minGameDurationMs(body.mode, body.rounds)
+  ) {
     throw createError({
       statusCode: 400,
       statusMessage: "Game finished too quickly",
@@ -87,10 +95,11 @@ export default defineEventHandler(async (event) => {
                 id, player_name, mode, score, correct, rounds, duration_ms,
                 ip, user_agent, accept_language, country, region, city, device
               )
-              VALUES (?, ?, 'standard', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         args: [
           body.id,
           body.name,
+          body.mode,
           score,
           correct,
           JSON.stringify(body.rounds),
@@ -108,7 +117,7 @@ export default defineEventHandler(async (event) => {
         // Rank and score of what was saved first, if this is a re-submission
         sql: `SELECT score,
                 (SELECT COUNT(*) + 1 FROM games
-                 WHERE mode = 'standard' AND score > saved.score) AS rank
+                 WHERE mode = saved.mode AND score > saved.score) AS rank
               FROM games AS saved WHERE id = ?`,
         args: [body.id],
       },

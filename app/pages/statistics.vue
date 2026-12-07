@@ -4,7 +4,18 @@ usePageSeo({
   description: "Your Colorize history: best score, accuracy and recent games.",
 });
 
-const { games, bestScore, clear } = useGameHistory();
+const { games: allGames, bestScores, clear } = useGameHistory();
+
+const mode = ref<GameMode>("standard");
+const modeTabs = [
+  { label: "Standard", value: "standard", icon: "i-lucide-layers" },
+  { label: "Endless", value: "endless", icon: "i-lucide-infinity" },
+];
+
+const games = computed(() =>
+  allGames.value.filter((g) => g.mode === mode.value),
+);
+const bestScore = computed(() => bestScores.value[mode.value]);
 
 const allRounds = computed(() => games.value.flatMap((g) => g.rounds));
 
@@ -60,8 +71,9 @@ const levelColor = {
   hard: "error",
 } as const;
 
+// Standard mode only: endless rounds have no fixed level
 const byDifficulty = computed(() =>
-  (Object.keys(DIFFICULTIES) as Difficulty[]).map((key) => {
+  LEVELS.map((key) => {
     const rounds = allRounds.value.filter(
       (r) => difficultyForRound(r.round) === key,
     );
@@ -93,7 +105,7 @@ const confirmClear = ref(false);
         <p class="mt-1 text-muted">Your games on this device.</p>
       </div>
       <UButton
-        v-if="games.length"
+        v-if="allGames.length"
         icon="i-lucide-trash-2"
         color="neutral"
         variant="ghost"
@@ -103,12 +115,26 @@ const confirmClear = ref(false);
       </UButton>
     </div>
 
+    <UTabs
+      v-if="allGames.length"
+      v-model="mode"
+      :items="modeTabs"
+      :content="false"
+      class="mb-6"
+    />
+
     <UEmpty
       v-if="!games.length"
       icon="i-lucide-chart-column"
-      title="No games yet"
+      :title="allGames.length ? 'No games in this mode yet' : 'No games yet'"
       description="Play a game and your stats will show up here."
-      :actions="[{ label: 'Play', icon: 'i-lucide-play', to: '/play' }]"
+      :actions="[
+        {
+          label: 'Play',
+          icon: 'i-lucide-play',
+          to: { path: '/play', query: mode === 'endless' ? { mode } : {} },
+        },
+      ]"
     />
 
     <div v-else class="flex animate-rise flex-col gap-4">
@@ -144,7 +170,10 @@ const confirmClear = ref(false);
         </div>
       </div>
 
-      <div class="rounded-2xl border border-default bg-elevated/40 p-5">
+      <div
+        v-if="mode === 'standard'"
+        class="rounded-2xl border border-default bg-elevated/40 p-5"
+      >
         <h2 class="mb-4 font-semibold text-highlighted">Accuracy by level</h2>
         <div class="flex flex-col gap-4">
           <div v-for="d in byDifficulty" :key="d.key">
@@ -172,7 +201,8 @@ const confirmClear = ref(false);
                 {{ dateFormat.format(new Date(game.playedAt)) }}
               </p>
               <p class="text-xs text-muted">
-                {{ game.correct }}/{{ TOTAL_ROUNDS }} correct
+                {{ game.correct
+                }}{{ mode === "standard" ? `/${TOTAL_ROUNDS}` : "" }} correct
               </p>
             </div>
             <UIcon

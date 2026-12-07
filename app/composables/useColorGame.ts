@@ -10,7 +10,7 @@ const vibrate = (pattern: number | number[]) => {
 
 export type GameStatus = "idle" | "countdown" | "playing" | "over";
 
-export const useColorGame = () => {
+export const useColorGame = (mode: Ref<GameMode>) => {
   const status = ref<GameStatus>("idle");
   const countdown = ref(COUNTDOWN_FROM);
   const round = ref(1);
@@ -25,15 +25,23 @@ export const useColorGame = () => {
   /** Most recent round outcome, for feedback animations */
   const lastResult = ref<{ result: RoundResult; id: number } | null>(null);
 
-  const difficulty = computed(() => difficultyForRound(round.value));
-  const config = computed(() => DIFFICULTIES[difficulty.value]);
-  const cellCount = computed(() => config.value.size ** 2);
   const totalScore = computed(() =>
     rounds.value.reduce((sum, r) => sum + r.score, 0),
   );
   const correctCount = computed(
     () => rounds.value.filter((r) => r.result === "correct").length,
   );
+  /** Endless mode only */
+  const lives = computed(() => livesLeft(rounds.value));
+
+  /** Standard mode's level; in endless mode, unused */
+  const difficulty = computed(() => difficultyForRound(round.value));
+  const config = computed<RoundConfig>(() =>
+    mode.value === "standard"
+      ? DIFFICULTIES[difficulty.value]
+      : endlessConfig(correctCount.value),
+  );
+  const cellCount = computed(() => config.value.size ** 2);
 
   let frame: number | undefined;
   let countdownTimer: ReturnType<typeof setInterval> | undefined;
@@ -74,14 +82,15 @@ export const useColorGame = () => {
     rounds.value.push({
       round: round.value,
       result,
-      score: result === "correct" ? scoreForRound(round.value, percentLeft) : 0,
+      score:
+        result === "correct" ? scoreForRound(config.value, percentLeft) : 0,
       baseColor: baseColor.value,
       changedColor: changedColor.value,
     });
     lastResult.value = { result, id: round.value };
     vibrate(result === "correct" ? 12 : [40, 30, 40]);
 
-    if (round.value >= TOTAL_ROUNDS) {
+    if (isCompleteGame(mode.value, rounds.value)) {
       status.value = "over";
       return;
     }
@@ -145,6 +154,7 @@ export const useColorGame = () => {
     gameId,
     difficulty,
     config,
+    lives,
     cellCount,
     baseColor,
     changedColor,
