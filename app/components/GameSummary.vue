@@ -58,9 +58,6 @@ const submitScore = async () => {
   }
 };
 
-const accuracy = computed(() =>
-  Math.round((props.correct / Math.max(1, props.rounds.length)) * 100),
-);
 const bestStreak = computed(() => {
   let best = 0;
   let current = 0;
@@ -84,7 +81,6 @@ const stats = computed(() =>
   props.mode === "standard"
     ? [
         { label: "Correct", value: `${props.correct}/${TOTAL_ROUNDS}` },
-        { label: "Accuracy", value: `${accuracy.value}%` },
         { label: "Best streak", value: bestStreak.value },
       ]
     : [
@@ -212,7 +208,10 @@ const levels = computed(() => {
           {{ totalScore.toLocaleString() }}
         </p>
 
-        <dl class="mx-auto mt-6 grid max-w-sm grid-cols-3 gap-2">
+        <dl
+          class="mx-auto mt-6 grid max-w-sm gap-2"
+          :class="stats.length === 3 ? 'grid-cols-3' : 'grid-cols-2'"
+        >
           <div
             v-for="stat in stats"
             :key="stat.label"
@@ -232,7 +231,6 @@ const levels = computed(() => {
 
         <div class="mx-auto mt-6 grid max-w-sm grid-cols-2 gap-3">
           <UButton
-            icon="i-lucide-rotate-ccw"
             size="lg"
             block
             class="rounded-full"
@@ -241,7 +239,6 @@ const levels = computed(() => {
             Play again
           </UButton>
           <UButton
-            icon="i-lucide-share-2"
             color="neutral"
             variant="outline"
             size="lg"
@@ -257,10 +254,7 @@ const levels = computed(() => {
 
     <!-- Leaderboard submit -->
     <div class="rounded-2xl border border-default bg-elevated/40 p-5">
-      <h2 class="flex items-center gap-2 font-semibold text-highlighted">
-        <UIcon name="i-lucide-trophy" class="size-5 text-primary" />
-        Submit to the leaderboard
-      </h2>
+      <h2 class="font-semibold text-highlighted">Submit to the leaderboard</h2>
 
       <div
         v-if="submitted"
@@ -277,19 +271,23 @@ const levels = computed(() => {
           }"
           color="neutral"
           variant="subtle"
-          trailing-icon="i-lucide-arrow-right"
         >
           View leaderboard
         </UButton>
       </div>
 
       <form v-else class="mt-4" @submit.prevent="submitScore">
+        <label
+          for="player-name"
+          class="mb-1.5 block text-sm font-medium text-highlighted"
+        >
+          Your name
+        </label>
         <div class="flex flex-col gap-3 sm:flex-row">
           <UInput
+            id="player-name"
             v-model="playerName"
-            placeholder="Your name"
             :maxlength="24"
-            icon="i-lucide-user"
             size="lg"
             class="flex-1"
             autocomplete="nickname"
@@ -305,7 +303,6 @@ const levels = computed(() => {
             size="lg"
             :loading="submitting"
             :disabled="!playerName.trim() || !!nameError"
-            icon="i-lucide-send"
             class="justify-center"
           >
             Submit score

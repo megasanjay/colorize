@@ -168,7 +168,7 @@ const resultColor = {
         </table>
       </div>
       <p v-if="!data.input" class="text-xs text-muted">
-        No pointer data: this game was saved before it was recorded.
+        No pointer data. This game was saved before the app recorded it.
       </p>
     </template>
   </div>

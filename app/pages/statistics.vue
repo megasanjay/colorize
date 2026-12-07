@@ -27,12 +27,11 @@ const stats = computed(() => {
     {
       label: "Games",
       value: list.length.toLocaleString(),
-      icon: "i-lucide-gamepad-2",
     },
     {
       label: "Best score",
+      featured: true,
       value: list.length ? bestScore.value.toLocaleString() : "–",
-      icon: "i-lucide-crown",
     },
     {
       label: "Average",
@@ -41,14 +40,12 @@ const stats = computed(() => {
             list.reduce((s, g) => s + g.totalScore, 0) / list.length,
           ).toLocaleString()
         : "–",
-      icon: "i-lucide-chart-line",
     },
     {
       label: "Accuracy",
       value: rounds.length
         ? `${Math.round((correct / rounds.length) * 100)}%`
         : "–",
-      icon: "i-lucide-target",
     },
   ];
 });
@@ -131,7 +128,6 @@ const confirmClear = ref(false);
       :actions="[
         {
           label: 'Play',
-          icon: 'i-lucide-play',
           to: { path: '/play', query: mode === 'endless' ? { mode } : {} },
         },
       ]"
@@ -142,10 +138,19 @@ const confirmClear = ref(false);
         <div
           v-for="stat in stats"
           :key="stat.label"
-          class="rounded-2xl border border-default bg-elevated/40 p-4"
+          class="rounded-2xl border p-4"
+          :class="
+            stat.featured
+              ? 'border-primary/40 bg-primary/5'
+              : 'border-default bg-elevated/40'
+          "
         >
-          <UIcon :name="stat.icon" class="size-5 text-primary" />
-          <p class="mt-2 text-2xl font-bold text-highlighted tabular-nums">
+          <p
+            class="font-bold tabular-nums"
+            :class="
+              stat.featured ? 'text-brand text-3xl' : 'text-xl text-highlighted'
+            "
+          >
             {{ stat.value }}
           </p>
           <p class="text-xs text-muted">{{ stat.label }}</p>

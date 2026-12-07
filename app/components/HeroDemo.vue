@@ -50,7 +50,7 @@ onMounted(reroll);
       />
     </div>
     <p class="relative mt-4 text-center text-sm text-muted">
-      <template v-if="found === 0">Try it: tap the odd one out</template>
+      <template v-if="found === 0">Tap the odd one out</template>
       <template v-else>
         Nice! {{ found }} found.
         <NuxtLink to="/play" class="font-medium text-primary">

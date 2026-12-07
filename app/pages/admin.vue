@@ -33,7 +33,7 @@ const checkAuth = (error: unknown) => {
     lock();
   } else if (status === 404) {
     authError.value =
-      "Admin is turned off: set NUXT_ADMIN_TOKEN on the server.";
+      "Admin is turned off. Set NUXT_ADMIN_TOKEN on the server to turn it on.";
     lock();
   }
 };
@@ -66,31 +66,27 @@ const stats = computed(() => {
       label: "Games saved",
       value: t.games.toLocaleString(),
       note: `${t.games7d.toLocaleString()} in 7 days`,
-      icon: "i-lucide-database",
     },
     {
       label: "Last 24 hours",
       value: t.games24h.toLocaleString(),
-      note: `of ${t.started24h.toLocaleString()} started (${percent(t.games24h, t.started24h)})`,
-      icon: "i-lucide-clock",
+      note: `of ${t.started24h.toLocaleString()} started`,
     },
     {
       label: "Flagged",
+      featured: true,
       value: t.flagged.toLocaleString(),
       note: `${percent(t.flagged, t.games)} kept off the board`,
-      icon: "i-lucide-flag",
     },
     {
       label: "Players",
       value: t.players.toLocaleString(),
       note: "distinct names",
-      icon: "i-lucide-users",
     },
     {
       label: "IPs",
       value: t.ips.toLocaleString(),
       note: "distinct addresses",
-      icon: "i-lucide-network",
     },
   ];
 });
@@ -368,31 +364,38 @@ const place = (game: AdminGame) =>
   <UContainer class="max-w-6xl py-8">
     <!-- Locked -->
     <div v-if="!token" class="mx-auto max-w-sm py-16">
-      <h1 class="text-3xl font-black tracking-tight text-highlighted">Admin</h1>
-      <p class="mt-1 mb-6 text-muted">Enter the admin token to continue.</p>
-      <form class="flex gap-2" @submit.prevent="unlock">
-        <UInput
-          v-model="tokenInput"
-          type="password"
-          placeholder="Admin token"
-          icon="i-lucide-key-round"
-          autocomplete="current-password"
-          autofocus
-          class="flex-1"
-        />
-        <UButton type="submit" :disabled="!tokenInput.trim()">Unlock</UButton>
+      <h1 class="mb-6 text-3xl font-black tracking-tight text-highlighted">
+        Admin
+      </h1>
+      <form @submit.prevent="unlock">
+        <label
+          for="admin-token"
+          class="mb-1.5 block text-sm font-medium text-highlighted"
+        >
+          Admin token
+        </label>
+        <div class="flex gap-2">
+          <UInput
+            id="admin-token"
+            v-model="tokenInput"
+            type="password"
+            autocomplete="current-password"
+            autofocus
+            class="flex-1"
+          />
+          <UButton type="submit" :disabled="!tokenInput.trim()">
+            Unlock
+          </UButton>
+        </div>
       </form>
       <p v-if="authError" class="mt-3 text-sm text-error">{{ authError }}</p>
     </div>
 
     <template v-else>
       <div class="mb-6 flex items-end justify-between gap-4">
-        <div>
-          <h1 class="text-3xl font-black tracking-tight text-highlighted">
-            Admin
-          </h1>
-          <p class="mt-1 text-muted">Saved games, fraud flags and players.</p>
-        </div>
+        <h1 class="text-3xl font-black tracking-tight text-highlighted">
+          Admin
+        </h1>
         <div class="flex gap-1">
           <UButton
             icon="i-lucide-refresh-cw"
@@ -428,13 +431,22 @@ const place = (game: AdminGame) =>
           <div
             v-for="stat in stats"
             :key="stat.label"
-            class="rounded-2xl border border-default bg-elevated/40 p-4"
+            class="rounded-2xl border p-4"
+            :class="
+              stat.featured
+                ? 'border-warning/40 bg-warning/5'
+                : 'border-default bg-elevated/40'
+            "
           >
-            <p class="flex items-center gap-1.5 text-xs text-muted">
-              <UIcon :name="stat.icon" class="size-3.5" />
-              {{ stat.label }}
-            </p>
-            <p class="mt-1 text-2xl font-bold text-highlighted tabular-nums">
+            <p class="text-xs text-muted">{{ stat.label }}</p>
+            <p
+              class="mt-1 font-bold tabular-nums"
+              :class="
+                stat.featured
+                  ? 'text-3xl text-warning'
+                  : 'text-xl text-highlighted'
+              "
+            >
               {{ stat.value }}
             </p>
             <p class="mt-0.5 text-xs text-muted">{{ stat.note }}</p>

@@ -12,17 +12,14 @@ const { data: leaders } = useLazyFetch("/api/leaderboard", {
 
 const steps = [
   {
-    icon: "i-lucide-scan-eye",
     title: "Spot it",
     text: "One circle is a slightly different shade. Tap it.",
   },
   {
-    icon: "i-lucide-timer",
     title: "Be quick",
     text: "The faster you tap, the more points you earn.",
   },
   {
-    icon: "i-lucide-trending-up",
     title: "Level up",
     text: `Every ${ROUNDS_PER_LEVEL} rounds the grid grows and colors get closer.`,
   },
@@ -47,16 +44,6 @@ const medal = ["🥇", "🥈", "🥉"];
       class="grid items-center gap-10 py-10 sm:py-16 lg:grid-cols-[1.1fr_1fr] lg:gap-16 lg:py-24"
     >
       <div class="animate-rise text-center lg:text-left">
-        <UBadge
-          color="primary"
-          variant="subtle"
-          size="lg"
-          class="mb-5 rounded-full"
-          icon="i-lucide-sparkles"
-        >
-          {{ TOTAL_ROUNDS }} rounds · how sharp are your eyes?
-        </UBadge>
-
         <h1
           class="text-brand animate-gradient-move pb-2 text-6xl font-black tracking-tight sm:text-7xl lg:text-8xl"
         >
@@ -65,7 +52,6 @@ const medal = ["🥇", "🥈", "🥉"];
 
         <p class="mx-auto mt-4 max-w-md text-lg text-toned sm:text-xl lg:mx-0">
           Find the circle that's a different color before the timer runs out.
-          Simple to learn, surprisingly hard to master.
         </p>
 
         <div
@@ -74,7 +60,6 @@ const medal = ["🥇", "🥈", "🥉"];
           <UButton
             to="/play"
             size="xl"
-            trailing-icon="i-lucide-arrow-right"
             class="justify-center rounded-full px-8 shadow-lg shadow-primary/25"
             data-umami-event="play-button"
           >
@@ -85,7 +70,6 @@ const medal = ["🥇", "🥈", "🥉"];
             size="xl"
             color="neutral"
             variant="outline"
-            icon="i-lucide-trophy"
             class="justify-center rounded-full px-8"
           >
             Leaderboard
@@ -106,21 +90,12 @@ const medal = ["🥇", "🥈", "🥉"];
 
       <div class="grid gap-4 sm:grid-cols-3">
         <div
-          v-for="(step, i) in steps"
+          v-for="step in steps"
           :key="step.title"
-          class="flex gap-4 rounded-2xl border border-default bg-elevated/40 p-5 sm:flex-col"
+          class="rounded-2xl border border-default bg-elevated/40 p-5"
         >
-          <div
-            class="bg-brand flex size-11 shrink-0 items-center justify-center rounded-xl text-white shadow-md"
-          >
-            <UIcon :name="step.icon" class="size-6" />
-          </div>
-          <div>
-            <p class="font-semibold text-highlighted">
-              <span class="text-muted">{{ i + 1 }}.</span> {{ step.title }}
-            </p>
-            <p class="mt-1 text-sm text-muted">{{ step.text }}</p>
-          </div>
+          <p class="font-semibold text-highlighted">{{ step.title }}</p>
+          <p class="mt-1 text-sm text-muted">{{ step.text }}</p>
         </div>
       </div>
 
@@ -158,14 +133,8 @@ const medal = ["🥇", "🥈", "🥉"];
         <div class="rounded-2xl border border-default bg-elevated/40 p-5">
           <div class="mb-4 flex items-center justify-between">
             <h3 class="font-semibold text-highlighted">Top players</h3>
-            <UButton
-              to="/leaderboard"
-              variant="link"
-              size="sm"
-              trailing-icon="i-lucide-arrow-right"
-              class="px-0"
-            >
-              See all
+            <UButton to="/leaderboard" variant="link" size="sm" class="px-0">
+              View leaderboard
             </UButton>
           </div>
           <ul v-if="leaders.length" class="space-y-3">
@@ -184,18 +153,14 @@ const medal = ["🥇", "🥈", "🥉"];
             </li>
           </ul>
           <p v-else class="text-sm text-muted">
-            No scores yet. Claim the top spot!
+            No scores yet. Play a game to take the top spot.
           </p>
         </div>
       </div>
 
-      <p class="mt-4 flex items-start gap-2 text-sm text-muted">
-        <UIcon name="i-lucide-eye" class="mt-0.5 size-4 shrink-0" />
-        <span>
-          Colorblind? You can still play. The odd circle is only lighter or
-          darker than the rest, never a different hue, so the game works with
-          most types of color blindness.
-        </span>
+      <p class="mt-4 text-sm text-muted">
+        The odd circle is only lighter or darker than the rest, never a
+        different hue, so the game works with most types of color blindness.
       </p>
     </UContainer>
   </div>

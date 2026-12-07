@@ -226,7 +226,6 @@ const onClick = (event: MouseEvent, index: number) => {
       <div class="flex w-full max-w-xs flex-col items-center gap-3">
         <UButton
           size="xl"
-          icon="i-lucide-play"
           block
           class="rounded-full shadow-lg shadow-primary/25"
           data-umami-event="start-game"

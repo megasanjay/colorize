@@ -89,7 +89,7 @@ const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
       icon="i-lucide-trophy"
       title="No scores yet"
       description="Be the first name on the board."
-      :actions="[{ label: 'Play', icon: 'i-lucide-play', to: playLink }]"
+      :actions="[{ label: 'Play', to: playLink }]"
     />
 
     <template v-else>
@@ -180,13 +180,8 @@ const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
     </template>
 
     <div class="mt-8 flex justify-center">
-      <UButton
-        :to="playLink"
-        size="lg"
-        icon="i-lucide-play"
-        class="rounded-full px-6"
-      >
-        Think you can beat them?
+      <UButton :to="playLink" size="lg" class="rounded-full px-6">
+        Play
       </UButton>
     </div>
   </UContainer>
