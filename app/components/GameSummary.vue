@@ -215,8 +215,7 @@ const levels = computed(() =>
       >
         <p>
           You placed
-          <span class="font-bold text-highlighted">#{{ submitted.rank }}</span
-          >.
+          <span class="font-bold text-highlighted">#{{ submitted.rank }}</span>.
         </p>
         <UButton
           to="/leaderboard"

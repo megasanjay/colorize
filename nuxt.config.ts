@@ -1,7 +1,7 @@
 import pkg from "./package.json";
 
 export default defineNuxtConfig({
-  modules: ["@nuxt/ui", "@nuxt/eslint", "@nuxtjs/robots", "@nuxtjs/sitemap"],
+  modules: ["@nuxt/ui", "@nuxtjs/robots", "@nuxtjs/sitemap"],
 
   devtools: { enabled: true },
 
@@ -63,10 +63,4 @@ export default defineNuxtConfig({
   },
 
   compatibilityDate: "2026-12-01",
-
-  eslint: {
-    config: {
-      stylistic: false,
-    },
-  },
 });
