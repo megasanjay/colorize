@@ -5,6 +5,11 @@ export default defineNuxtConfig({
 
   devtools: { enabled: true },
 
+  // Light mode only: disable Nuxt UI's color-mode integration
+  ui: {
+    colorMode: false,
+  },
+
   // Used for canonical URLs, Open Graph images, sitemap.xml and robots.txt.
   // Set NUXT_SITE_URL in production (e.g. https://colorize.example.com).
   site: {
@@ -22,16 +27,8 @@ export default defineNuxtConfig({
           name: "viewport",
           content: "width=device-width, initial-scale=1, viewport-fit=cover",
         },
-        {
-          name: "theme-color",
-          content: "#ffffff",
-          media: "(prefers-color-scheme: light)",
-        },
-        {
-          name: "theme-color",
-          content: "#09090b",
-          media: "(prefers-color-scheme: dark)",
-        },
+        { name: "color-scheme", content: "light only" },
+        { name: "theme-color", content: "#ffffff" },
         { name: "apple-mobile-web-app-title", content: "Colorize" },
         { name: "mobile-web-app-capable", content: "yes" },
         { name: "apple-mobile-web-app-status-bar-style", content: "default" },

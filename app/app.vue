@@ -74,7 +74,6 @@ useHead({
       <UNavigationMenu :items="links" />
 
       <template #right>
-        <UColorModeButton />
         <UButton
           to="https://github.com/megasanjay/colorize"
           target="_blank"

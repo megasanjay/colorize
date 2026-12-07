@@ -91,6 +91,7 @@
 }
 
 html {
+  color-scheme: light only;
   -webkit-tap-highlight-color: transparent;
 }
 
