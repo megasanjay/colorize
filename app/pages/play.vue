@@ -49,8 +49,22 @@ const gapClass = {
 
 const lastScore = computed(() => game.rounds.value.at(-1));
 
+/**
+ * The grid remounts each round, so the circle under a resting cursor would
+ * pick up :hover and look different from the rest. Pause hover styling after
+ * a pick until the pointer actually moves.
+ */
+const hoverPaused = ref(false);
+
 const onPointer = (index: number) => {
+  hoverPaused.value = true;
   game.pick(index);
+};
+
+const onPointerMove = (event: PointerEvent) => {
+  if (hoverPaused.value && (event.movementX || event.movementY)) {
+    hoverPaused.value = false;
+  }
 };
 
 // Keyboard activation (Enter/Space) fires click with detail 0; taps use pointerdown
@@ -209,12 +223,14 @@ const onClick = (event: MouseEvent, index: number) => {
           :style="{
             gridTemplateColumns: `repeat(${game.config.value.size}, minmax(0, 1fr))`,
           }"
+          @pointermove="onPointerMove"
         >
           <button
             v-for="i in game.cellCount.value"
             :key="i"
             type="button"
-            class="aspect-square w-full cursor-pointer rounded-full shadow-sm transition-transform duration-100 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary active:scale-90 lg:hover:scale-105"
+            class="aspect-square w-full cursor-pointer rounded-full shadow-sm transition-transform duration-100 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-primary active:scale-90"
+            :class="hoverPaused ? '' : 'lg:hover:scale-105'"
             :style="{
               backgroundColor:
                 i - 1 === game.oddIndex.value
