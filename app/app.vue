@@ -96,6 +96,17 @@ useHead({
       <template #left>
         <p class="text-sm text-muted">Colorize v{{ version }}</p>
       </template>
+
+      <template #right>
+        <NuxtLink
+          to="https://sanjaysoundarajan.dev/"
+          target="_blank"
+          rel="noopener"
+          class="text-sm text-muted transition-colors hover:text-default"
+        >
+          Made by Sanjay
+        </NuxtLink>
+      </template>
     </UFooter>
 
     <!-- Mobile tab bar -->
