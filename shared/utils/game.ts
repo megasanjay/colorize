@@ -192,12 +192,15 @@ export interface RoundInfo {
   /**
    * Pointer positions during the round, flattened [ms, x, y, ms, x, y, ...]
    * in the same units as PointerTap's x and y. Missing when the game's
-   * recording budget ran out. Not kept in history.
+   * recording budget ran out. Kept in history only while the game can be submitted.
    */
   trail?: number[];
   baseColor: string;
   changedColor: string;
 }
+
+/** A started game's score must be sent within this many hours */
+export const SESSION_MAX_AGE_HOURS = 24;
 
 export interface GameRecord {
   id: string;
@@ -206,6 +209,13 @@ export interface GameRecord {
   correct: number;
   rounds: RoundInfo[];
   playedAt: string;
+  /**
+   * The server issued this game's id, and its rounds still have their pointer
+   * data. Missing in older saved games.
+   */
+  submittable?: boolean;
+  /** Set once the score is on the server, with the rank it got at the time */
+  submitted?: { rank: number };
 }
 
 export interface LeaderboardEntry {

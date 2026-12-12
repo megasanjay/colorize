@@ -11,51 +11,18 @@ const props = defineProps<{
 defineEmits<{ playAgain: [] }>();
 
 const toast = useToast();
-const playerName = usePlayerName();
+const { games } = useGameHistory();
+const { playerName, nameError, hasValidName, isSubmitting, submit } =
+  useScoreSubmission();
+const autoSubmit = useAutoSubmit();
 
-const submitting = ref(false);
-const submitted = ref<{ rank: number } | null>(null);
-
-const nameError = computed(() =>
-  isOffensiveName(playerName.value.trim()) ? OFFENSIVE_NAME_MESSAGE : undefined,
+/** This game as saved in history, which tracks whether it was submitted */
+const savedGame = computed(() =>
+  games.value.find((g) => g.id === props.gameId),
 );
 
-const submitScore = async () => {
-  if (!playerName.value.trim() || nameError.value) return;
-  submitting.value = true;
-  try {
-    const result = await $fetch("/api/scores", {
-      method: "POST",
-      body: {
-        id: props.gameId,
-        mode: props.mode,
-        name: playerName.value.trim(),
-        rounds: props.rounds.map((r) => ({
-          pick: r.pick ?? null,
-          ms: r.ms ?? 0,
-          tap: r.tap ?? null,
-          trail: r.trail,
-        })),
-        device: getDeviceInfo(),
-      },
-    });
-    submitted.value = { rank: result.rank };
-    toast.add({
-      title: `You're #${result.rank} on the ${props.mode === "endless" ? "endless " : ""}leaderboard!`,
-      icon: "i-lucide-trophy",
-      color: "success",
-    });
-  } catch (error) {
-    const message = (error as { statusMessage?: string }).statusMessage;
-    toast.add({
-      title: "Could not submit your score",
-      description: message,
-      icon: "i-lucide-circle-alert",
-      color: "error",
-    });
-  } finally {
-    submitting.value = false;
-  }
+const submitScore = () => {
+  if (savedGame.value) void submit(savedGame.value);
 };
 
 const bestStreak = computed(() => {
@@ -257,12 +224,14 @@ const levels = computed(() => {
       <h2 class="font-semibold text-highlighted">Submit to the leaderboard</h2>
 
       <div
-        v-if="submitted"
+        v-if="savedGame?.submitted"
         class="mt-4 flex flex-wrap items-center justify-between gap-3"
       >
         <p>
           You placed
-          <span class="font-bold text-highlighted">#{{ submitted.rank }}</span>.
+          <span class="font-bold text-highlighted"
+            >#{{ savedGame.submitted.rank }}</span
+          >.
         </p>
         <UButton
           :to="{
@@ -276,47 +245,30 @@ const levels = computed(() => {
         </UButton>
       </div>
 
+      <p v-else-if="!savedGame?.submittable" class="mt-2 text-sm text-muted">
+        This game can't be submitted because the server couldn't be reached when
+        it started.
+      </p>
+
       <form v-else class="mt-4" @submit.prevent="submitScore">
-        <label
-          for="player-name"
-          class="mb-1.5 block text-sm font-medium text-highlighted"
-        >
-          Your name
-        </label>
-        <div class="flex flex-col gap-3 sm:flex-row">
-          <UInput
-            id="player-name"
-            v-model="playerName"
-            :maxlength="24"
-            size="lg"
-            class="flex-1"
-            autocomplete="nickname"
-            enterkeyhint="send"
-            required
-            :color="nameError ? 'error' : undefined"
-            :highlight="!!nameError"
-            :aria-invalid="!!nameError"
-            :aria-describedby="nameError ? 'player-name-error' : undefined"
-          />
+        <PlayerNameField v-model="playerName" :error="nameError">
           <UButton
             type="submit"
             size="lg"
-            :loading="submitting"
-            :disabled="!playerName.trim() || !!nameError"
+            :loading="isSubmitting(gameId)"
+            :disabled="!hasValidName"
             class="justify-center"
           >
             Submit score
           </UButton>
-        </div>
-        <p
-          v-if="nameError"
-          id="player-name-error"
-          role="alert"
-          class="mt-2 text-sm text-error"
-        >
-          {{ nameError }}
-        </p>
+        </PlayerNameField>
       </form>
+
+      <USwitch
+        v-model="autoSubmit"
+        label="Submit my scores automatically"
+        class="mt-4"
+      />
     </div>
 
     <!-- Round breakdown -->

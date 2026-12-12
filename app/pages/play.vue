@@ -26,6 +26,8 @@ const modeTabs = [
 
 const game = useColorGame(mode);
 const { record, bestScores } = useGameHistory();
+const { submit } = useScoreSubmission();
+const autoSubmit = useAutoSubmit();
 const gameActive = useGameActive();
 const bestScore = computed(() => bestScores.value[mode.value]);
 
@@ -36,15 +38,18 @@ watch(game.status, (status) => {
   if (status !== "over") return;
 
   isNewBest.value = game.totalScore.value > bestScore.value;
-  record({
+  const finished: GameRecord = {
     id: game.gameId.value,
     mode: mode.value,
     totalScore: game.totalScore.value,
     correct: game.correctCount.value,
-    // Pointer data is only for checking a submitted score: keep history small
-    rounds: game.rounds.value.map(({ tap, trail, ...round }) => round),
+    rounds: game.rounds.value,
     playedAt: new Date().toISOString(),
-  });
+    submittable: game.submittable.value,
+  };
+  record(finished);
+  // Does nothing without a valid name; the summary asks for one
+  if (autoSubmit.value) void submit(finished);
   window.umami?.track("game-over", {
     mode: mode.value,
     score: game.totalScore.value,

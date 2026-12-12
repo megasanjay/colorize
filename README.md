@@ -20,7 +20,7 @@ Colors are generated in OKLCH, a color space where equal steps look equally diff
 
 Because only lightness changes, the game works with most types of color blindness. `pnpm colorblind-check` checks this: it simulates protanopia, deuteranopia, tritanopia and achromatopsia and reports how big the difference looks to each. Red-green and full color blindness see the same difference as normal vision. Tritanopia sees up to about 6% less on cyan and blue hues.
 
-When the game ends you can submit your score to the global leaderboard. Your own history is kept in the browser on the Statistics page.
+When the game ends you can submit your score to the global leaderboard, or turn on automatic submission. Your own history is kept in the browser on the Statistics page, where you can also submit any of your 20 newest games within 24 hours of playing it.
 
 ## Development
 

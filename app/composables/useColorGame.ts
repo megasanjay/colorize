@@ -12,6 +12,8 @@ export const useColorGame = (mode: Ref<GameMode>) => {
   const round = ref(1);
   const rounds = ref<RoundInfo[]>([]);
   const gameId = ref("");
+  /** The server issued the id and seed, so the score can be submitted */
+  const submittable = ref(false);
   /** Every round's colors and odd circle come from this, so the server can replay them */
   const seed = ref("");
 
@@ -151,6 +153,7 @@ export const useColorGame = (mode: Ref<GameMode>) => {
   const fetchGame = async () => {
     const localId = crypto.randomUUID();
     gameId.value = localId;
+    submittable.value = false;
     seed.value = crypto.randomUUID();
     try {
       const game = await $fetch("/api/games/start", { method: "POST" });
@@ -158,6 +161,7 @@ export const useColorGame = (mode: Ref<GameMode>) => {
       if (gameId.value === localId && status.value === "countdown") {
         gameId.value = game.id;
         seed.value = game.seed;
+        submittable.value = true;
       }
     } catch {
       // Keep the local id and seed
@@ -197,6 +201,7 @@ export const useColorGame = (mode: Ref<GameMode>) => {
     round,
     rounds,
     gameId,
+    submittable,
     difficulty,
     config,
     lives,

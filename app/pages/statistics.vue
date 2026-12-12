@@ -6,6 +6,10 @@ usePageSeo({
 
 const { games: allGames, bestScores, clear } = useGameHistory();
 
+const { playerName, nameError, hasValidName, isSubmitting, submit } =
+  useScoreSubmission();
+const autoSubmit = useAutoSubmit();
+
 const mode = ref<GameMode>("standard");
 const modeTabs = [
   { label: "Standard", value: "standard", icon: "i-lucide-layers" },
@@ -134,7 +138,10 @@ const confirmClear = ref(false);
     />
 
     <div v-else class="flex animate-rise flex-col gap-4">
-      <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <!-- 1fr, not grid-cols-4's minmax(0, 1fr): a long score widens its tile -->
+      <div
+        class="grid grid-cols-[repeat(2,1fr)] gap-3 sm:grid-cols-[repeat(4,1fr)]"
+      >
         <div
           v-for="stat in stats"
           :key="stat.label"
@@ -194,6 +201,21 @@ const confirmClear = ref(false);
       </div>
 
       <div class="rounded-2xl border border-default bg-elevated/40 p-5">
+        <h2 class="font-semibold text-highlighted">Leaderboard</h2>
+        <p class="mt-1 mb-4 text-sm text-muted">
+          Submit a recent game from the list below within
+          {{ SESSION_MAX_AGE_HOURS }} hours of playing it.
+        </p>
+        <PlayerNameField v-model="playerName" :error="nameError" />
+        <USwitch
+          v-model="autoSubmit"
+          label="Submit my scores automatically"
+          description="Applies to games you finish from now on."
+          class="mt-4"
+        />
+      </div>
+
+      <div class="rounded-2xl border border-default bg-elevated/40 p-5">
         <h2 class="font-semibold text-highlighted">Recent games</h2>
         <ul class="mt-2 divide-y divide-default">
           <li
@@ -208,8 +230,20 @@ const confirmClear = ref(false);
               <p class="text-xs text-muted">
                 {{ game.correct
                 }}{{ mode === "standard" ? `/${TOTAL_ROUNDS}` : "" }} correct
+                <template v-if="game.submitted"> · Submitted</template>
               </p>
             </div>
+            <UButton
+              v-if="canSubmit(game)"
+              size="xs"
+              variant="subtle"
+              :loading="isSubmitting(game.id)"
+              :disabled="!hasValidName"
+              :title="hasValidName ? undefined : 'Enter your name first'"
+              @click="submit(game)"
+            >
+              Submit
+            </UButton>
             <UIcon
               v-if="game.totalScore === bestScore"
               name="i-lucide-crown"
