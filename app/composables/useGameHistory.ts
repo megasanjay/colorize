@@ -16,7 +16,13 @@ const withoutInput = (game: GameRecord): GameRecord => ({
   ...game,
   submittable: false,
   rounds: game.rounds.map(
-    ({ tap: _tap, keyboard: _keyboard, trail: _trail, ...round }) => round,
+    ({
+      tap: _tap,
+      keyboard: _keyboard,
+      keys: _keys,
+      trail: _trail,
+      ...round
+    }) => round,
   ),
 });
 

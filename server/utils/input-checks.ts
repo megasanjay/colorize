@@ -1,5 +1,5 @@
 /**
- * Quiet checks of how a game was played, from the pointer data sent with it.
+ * Quiet checks of how a game was played, from the pointer and key data sent with it.
  * A game that fails one is saved with the reason but left off the
  * leaderboard; the player is not told. Every check needs a pattern across
  * most of a game's picks, so an odd tap or a quirky device does not trip it.
@@ -9,6 +9,7 @@ export interface RoundInput {
   pick: number | null;
   tap?: PointerTap | null;
   keyboard?: boolean;
+  keys?: number[];
   trail?: number[];
 }
 
@@ -26,12 +27,75 @@ const MIN_TRAVEL = 150;
 /** A path this close to a straight line is drawn, not moved by a hand */
 const MAX_STRAIGHTNESS = 0.995;
 
+/** One key can't be let go and pressed again faster than this */
+const MIN_SAME_KEY_MS = 40;
+/** Nobody reliably presses an arrow and then picks this fast */
+const MIN_KEY_TO_PICK_MS = 15;
+/** Steady timing needs more examples than other checks, since a few can agree by luck */
+const MIN_STEADY_EXAMPLES = 10;
+/** Times this close to the median, as a share of it, count as the same; people vary far more */
+const STEADY_SHARE = 0.05;
+/** ...or this close in milliseconds, for very short times */
+const STEADY_MS = 2;
+
 type Point = { x: number; y: number };
 
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 
 const mostly = (matches: number, examples: number) =>
   examples >= MIN_EXAMPLES && matches / examples >= MOSTLY;
+
+/** Most of these times are nearly the same, as if from a fixed delay */
+const isSteady = (times: number[]) => {
+  if (times.length < MIN_STEADY_EXAMPLES) return false;
+  const median = times.toSorted((a, b) => a - b)[Math.floor(times.length / 2)]!;
+  const tolerance = Math.max(STEADY_MS, median * STEADY_SHARE);
+  const same = times.filter((t) => Math.abs(t - median) <= tolerance).length;
+  return mostly(same, times.length);
+};
+
+/**
+ * Checks of arrow key timing. Two different arrows pressed together are fine
+ * (a diagonal move), and so is moving before having seen the grid.
+ */
+const keyFlags = (rounds: (RoundInput & { ms: number })[]): string[] => {
+  /** From the round appearing to its first press */
+  const firstPresses: number[] = [];
+  const gaps: number[] = [];
+  const sameKeyGaps: number[] = [];
+  const keyToPick: number[] = [];
+  let outOfOrder = false;
+
+  for (const { keys = [], keyboard, pick, ms } of rounds) {
+    if (!keys.length) continue;
+    firstPresses.push(keys[0]!);
+    for (let i = 2; i < keys.length; i += 2) {
+      const gap = keys[i]! - keys[i - 2]!;
+      if (gap < 0) outOfOrder = true;
+      gaps.push(gap);
+      if (keys[i + 1] === keys[i - 1]) sameKeyGaps.push(gap);
+    }
+    const last = ms - keys.at(-2)!;
+    if (last < 0) outOfOrder = true;
+    if (keyboard && pick !== null) keyToPick.push(last);
+  }
+
+  const under = (times: number[], limit: number) =>
+    mostly(times.filter((t) => t < limit).length, times.length);
+
+  const flags: string[] = [];
+  if (
+    outOfOrder ||
+    under(sameKeyGaps, MIN_SAME_KEY_MS) ||
+    under(keyToPick, MIN_KEY_TO_PICK_MS)
+  ) {
+    flags.push("impossible-keys");
+  }
+  if ([firstPresses, gaps, keyToPick].some(isSteady)) {
+    flags.push("steady-keys");
+  }
+  return flags;
+};
 
 /** Trail samples made before the pick, as points */
 const pathBefore = (trail: number[], pickMs: number): Point[] => {
@@ -102,6 +166,8 @@ export const inputFlags = (
   });
   if (mostly(teleports, travels)) flags.push("teleporting-pointer");
   if (mostly(straight, paths)) flags.push("straight-paths");
+
+  flags.push(...keyFlags(rounds));
 
   return flags;
 };

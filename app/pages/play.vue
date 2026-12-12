@@ -92,6 +92,81 @@ const hoverPaused = ref(false);
 
 const grid = useTemplateRef("grid");
 
+/**
+ * The circle arrow keys move from. Kept as a row and column, so it stays in
+ * place between rounds and when the grid grows.
+ */
+const cursor = ref({ row: 1, col: 1 });
+const cursorIndex = computed(() => {
+  const { size } = game.config.value;
+  return (
+    Math.min(cursor.value.row, size - 1) * size +
+    Math.min(cursor.value.col, size - 1)
+  );
+});
+const setCursor = (index: number) => {
+  const { size } = game.config.value;
+  cursor.value = { row: Math.floor(index / size), col: index % size };
+};
+const focusCursor = () => {
+  (grid.value?.children[cursorIndex.value] as HTMLElement | undefined)?.focus();
+};
+
+/** The last input was a key, not a pointer */
+let usingKeyboard = false;
+useEventListener(
+  "pointerdown",
+  () => {
+    usingKeyboard = false;
+  },
+  { capture: true },
+);
+
+useEventListener("keydown", (event: KeyboardEvent) => {
+  if (!event.isTrusted) return;
+  usingKeyboard = true;
+  if (game.status.value !== "playing") return;
+  // Focus carries over to the next round, so a held Enter would pick in every one
+  if (event.key === "Enter" && event.repeat) {
+    event.preventDefault();
+    return;
+  }
+
+  const key = ARROW_KEYS.findIndex((k) => k === event.key);
+  if (key === -1 || event.altKey || event.ctrlKey || event.metaKey) return;
+  // Arrows would scroll the page
+  event.preventDefault();
+  // One press, one step: a held key's repeats would look like a script's
+  if (event.repeat) return;
+  game.recordKey(key);
+
+  const { size } = game.config.value;
+  const row = Math.floor(cursorIndex.value / size);
+  const col = cursorIndex.value % size;
+  const clamp = (n: number) => Math.min(size - 1, Math.max(0, n));
+  cursor.value = {
+    row: clamp(row + (key === 2 ? 1 : key === 0 ? -1 : 0)),
+    col: clamp(col + (key === 1 ? 1 : key === 3 ? -1 : 0)),
+  };
+  focusCursor();
+});
+
+watch(game.status, (status) => {
+  if (status === "countdown") cursor.value = { row: 1, col: 1 };
+});
+
+// Each round replaces the grid, which drops focus: give it back to keyboard
+// players, unless they have moved on to something else, like Quit
+watch(
+  [game.status, game.round],
+  ([status]) => {
+    if (status !== "playing" || !usingKeyboard) return;
+    const active = document.activeElement;
+    if (!active || active === document.body) focusCursor();
+  },
+  { flush: "post" },
+);
+
 /** Thousandths of the grid's width and height, from its top left */
 const gridPosition = (event: PointerEvent) => {
   const rect = grid.value?.getBoundingClientRect();
@@ -238,6 +313,9 @@ const onClick = (event: MouseEvent, index: number) => {
         >
           Start game
         </UButton>
+        <p class="hidden text-sm text-muted lg:block">
+          On a keyboard: arrow keys to move, Enter to pick
+        </p>
         <p v-if="bestScore" class="text-sm text-muted">
           Your best:
           <span class="font-semibold text-highlighted tabular-nums">{{
@@ -379,6 +457,8 @@ const onClick = (event: MouseEvent, index: number) => {
                   : game.baseColor.value,
             }"
             :aria-label="`Circle ${i}`"
+            :tabindex="i - 1 === cursorIndex ? 0 : -1"
+            @focus="setCursor(i - 1)"
             @pointerdown.prevent="onPointer($event, i - 1)"
             @click="onClick($event, i - 1)"
           />

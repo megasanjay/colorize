@@ -179,6 +179,16 @@ export const MAX_TRAIL_SAMPLES_PER_ROUND = 160;
 /** Pointer samples a whole game can hold; later rounds go unrecorded */
 export const MAX_TRAIL_SAMPLES_PER_GAME = 9000;
 
+/** Arrow keys; a recorded key press names its key by its place here */
+export const ARROW_KEYS = [
+  "ArrowUp",
+  "ArrowRight",
+  "ArrowDown",
+  "ArrowLeft",
+] as const;
+/** Arrow presses a round can hold, far more than anyone needs; the rest go unrecorded */
+export const MAX_KEYS_PER_ROUND = 100;
+
 export interface RoundInfo {
   round: number;
   result: RoundResult;
@@ -194,6 +204,12 @@ export interface RoundInfo {
    * while the game can be submitted.
    */
   keyboard?: boolean;
+  /**
+   * Arrow key presses during the round, flattened [ms, key, ms, key, ...],
+   * where key is an index into ARROW_KEYS. Keys repeating while held are left
+   * out. Missing when there were none. Kept in history as long as `keyboard`.
+   */
+  keys?: number[];
   /**
    * Pointer positions during the round, flattened [ms, x, y, ms, x, y, ...]
    * in the same units as PointerTap's x and y. Missing when the game's

@@ -72,9 +72,7 @@ export interface AdminGameDetail extends AdminGame {
   device: Record<string, unknown> | null;
   rounds: Pick<RoundInfo, "result" | "score" | "pick" | "ms">[];
   /** How each round was picked; null for games saved before it was recorded */
-  input:
-    | { tap?: PointerTap | null; keyboard?: boolean; trail?: number[] }[]
-    | null;
+  input: Pick<RoundInfo, "tap" | "keyboard" | "keys" | "trail">[] | null;
 }
 
 /** What each flag reason means, for the admin page */
@@ -85,5 +83,8 @@ export const FLAG_DESCRIPTIONS: Record<string, string> = {
   "instant-release": "Most presses were released almost instantly",
   "teleporting-pointer": "The mouse jumped between circles without moving",
   "straight-paths": "The mouse moved in near-perfect straight lines",
+  "impossible-keys":
+    "Keys were pressed faster than a person can, or out of order",
+  "steady-keys": "Key presses were timed too evenly for a person",
   [ADMIN_HIDDEN_FLAG]: "Hidden by hand on the admin page",
 };

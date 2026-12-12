@@ -55,6 +55,16 @@ const playTime = computed(
     COUNTDOWN_FROM * COUNTDOWN_STEP_MS,
 );
 
+const ARROWS = ["↑", "→", "↓", "←"];
+
+/** Each arrow press and when it came, such as "→ 310  ↓ 452" */
+const formatKeys = (keys: number[]) =>
+  keys
+    .flatMap((ms, i) =>
+      i % 2 === 0 ? [`${ARROWS[keys[i + 1]!] ?? "?"} ${ms}`] : [],
+    )
+    .join("  ");
+
 const rounds = computed(() =>
   (data.value?.rounds ?? []).map((round, i) => {
     const input = data.value?.input?.[i];
@@ -66,6 +76,7 @@ const rounds = computed(() =>
       hold: tap?.hold ?? null,
       // Distance from the circle's center, as a percent of its radius
       offCenter: tap ? Math.round(Math.hypot(tap.cx, tap.cy) / 10) : null,
+      keys: input?.keys?.length ? formatKeys(input.keys) : null,
       samples: input?.trail ? input.trail.length / 3 : null,
     };
   }),
@@ -132,6 +143,7 @@ const resultColor = {
               <th class="px-3 py-2 text-right">Hold</th>
               <th class="px-3 py-2 text-right">Off center</th>
               <th class="px-3 py-2 text-right">Trail</th>
+              <th class="px-3 py-2">Keys (ms)</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-default tabular-nums">
@@ -162,6 +174,9 @@ const resultColor = {
               </td>
               <td class="px-3 py-1.5 text-right">
                 {{ round.samples ?? "-" }}
+              </td>
+              <td class="px-3 py-1.5 font-mono text-xs whitespace-pre">
+                {{ round.keys ?? "-" }}
               </td>
             </tr>
           </tbody>

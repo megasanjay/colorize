@@ -48,6 +48,8 @@ export const useColorGame = (mode: Ref<GameMode>) => {
   let roundStartedAt = 0;
   /** This round's pointer samples; undefined when the game's budget ran out */
   let trail: number[] | undefined;
+  /** This round's arrow key presses */
+  let keys: number[] = [];
   let trailSamplesLeft = MAX_TRAIL_SAMPLES_PER_GAME;
 
   const stopTimers = () => {
@@ -76,6 +78,8 @@ export const useColorGame = (mode: Ref<GameMode>) => {
 
     // Record a round whole or not at all, so the server can tell "no movement" from "not recorded"
     trail = trailSamplesLeft >= MAX_TRAIL_SAMPLES_PER_ROUND ? [] : undefined;
+
+    keys = [];
 
     timeLeft.value = 1;
     roundStartedAt = performance.now();
@@ -109,6 +113,7 @@ export const useColorGame = (mode: Ref<GameMode>) => {
       tap,
       // Say so outright: a forged request would have no pointer data either
       keyboard: pick !== null && !tap ? true : undefined,
+      keys: keys.length ? keys : undefined,
       trail,
       baseColor: baseColor.value,
       changedColor: changedColor.value,
@@ -138,6 +143,18 @@ export const useColorGame = (mode: Ref<GameMode>) => {
     if (trail.length / 3 >= MAX_TRAIL_SAMPLES_PER_ROUND) return;
     trail.push(t, x, y);
     trailSamplesLeft--;
+  };
+
+  /** Note an arrow key press; `key` is an index into ARROW_KEYS */
+  const recordKey = (key: number) => {
+    if (status.value !== "playing") return;
+    if (keys.length / 2 >= MAX_KEYS_PER_ROUND) return;
+    // Capped like a pick's time, so a press never comes after the round's end
+    const t = Math.min(
+      config.value.timeLimitMs,
+      Math.round(performance.now() - roundStartedAt),
+    );
+    keys.push(t, key);
   };
 
   /** The pointer that picked in `roundNumber` was released after `hold` ms */
@@ -218,6 +235,7 @@ export const useColorGame = (mode: Ref<GameMode>) => {
     start,
     pick,
     recordMove,
+    recordKey,
     setHold,
     quit,
   };
