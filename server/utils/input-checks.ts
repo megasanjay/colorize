@@ -8,6 +8,7 @@
 export interface RoundInput {
   pick: number | null;
   tap?: PointerTap | null;
+  keyboard?: boolean;
   trail?: number[];
 }
 
@@ -49,8 +50,12 @@ export const inputFlags = (
   const picks = rounds.filter((r) => r.pick !== null);
   const taps = picks.flatMap((r) => (r.tap ? [r.tap] : []));
 
-  // Every pick by keyboard: also what a forged request without pointer data looks like
-  if (picks.length >= MIN_EXAMPLES && taps.length === 0) {
+  // Nothing says how any circle was picked, as in a forged request. Keyboard
+  // games say so, and are listed: the admin page can filter for them instead.
+  if (
+    picks.length >= MIN_EXAMPLES &&
+    picks.every((r) => !r.tap && !r.keyboard)
+  ) {
     flags.push("no-pointer");
   }
 

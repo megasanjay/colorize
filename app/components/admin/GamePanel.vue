@@ -35,16 +35,16 @@ const details = computed(() => {
     {
       label: "Start to submit",
       value:
-        g.durationMs === null ? "–" : `${(g.durationMs / 1000).toFixed(1)}s`,
+        g.durationMs === null ? "-" : `${(g.durationMs / 1000).toFixed(1)}s`,
     },
     {
       label: "Least play time",
       value: `${(playTime.value / 1000).toFixed(1)}s`,
     },
-    { label: "IP", value: g.ip ?? "–", mono: true },
-    { label: "Location", value: location || "–" },
-    { label: "Accept-Language", value: g.acceptLanguage ?? "–" },
-    { label: "User agent", value: g.userAgent ?? "–" },
+    { label: "IP", value: g.ip ?? "-", mono: true },
+    { label: "Location", value: location || "-" },
+    { label: "Accept-Language", value: g.acceptLanguage ?? "-" },
+    { label: "User agent", value: g.userAgent ?? "-" },
   ];
 });
 
@@ -62,7 +62,7 @@ const rounds = computed(() =>
     return {
       ...round,
       number: i + 1,
-      tapType: tap?.type ?? (round.result === "timeout" ? "–" : "keyboard"),
+      tapType: tap?.type ?? (input?.keyboard ? "keyboard" : "-"),
       hold: tap?.hold ?? null,
       // Distance from the circle's center, as a percent of its radius
       offCenter: tap ? Math.round(Math.hypot(tap.cx, tap.cy) / 10) : null,
@@ -146,22 +146,22 @@ const resultColor = {
                   {{ round.result }}
                 </span>
               </td>
-              <td class="px-3 py-1.5 text-right">{{ round.pick ?? "–" }}</td>
+              <td class="px-3 py-1.5 text-right">{{ round.pick ?? "-" }}</td>
               <td class="px-3 py-1.5 text-right">
-                {{ round.ms === undefined ? "–" : `${round.ms} ms` }}
+                {{ round.ms === undefined ? "-" : `${round.ms} ms` }}
               </td>
               <td class="px-3 py-1.5 text-right font-mono">
                 {{ round.score.toLocaleString() }}
               </td>
               <td class="px-3 py-1.5">{{ round.tapType }}</td>
               <td class="px-3 py-1.5 text-right">
-                {{ round.hold === null ? "–" : `${round.hold} ms` }}
+                {{ round.hold === null ? "-" : `${round.hold} ms` }}
               </td>
               <td class="px-3 py-1.5 text-right">
-                {{ round.offCenter === null ? "–" : `${round.offCenter}%` }}
+                {{ round.offCenter === null ? "-" : `${round.offCenter}%` }}
               </td>
               <td class="px-3 py-1.5 text-right">
-                {{ round.samples ?? "–" }}
+                {{ round.samples ?? "-" }}
               </td>
             </tr>
           </tbody>

@@ -117,7 +117,7 @@ const medal = ["🥇", "🥈", "🥉"];
                 {{ level.label }}
               </UBadge>
               <span class="text-sm text-toned">
-                Rounds {{ i * ROUNDS_PER_LEVEL + 1 }}–{{
+                Rounds {{ i * ROUNDS_PER_LEVEL + 1 }}-{{
                   (i + 1) * ROUNDS_PER_LEVEL
                 }}
               </span>

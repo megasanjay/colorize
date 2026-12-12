@@ -15,7 +15,9 @@ const MAX_SUBMITTABLE_GAMES = 20;
 const withoutInput = (game: GameRecord): GameRecord => ({
   ...game,
   submittable: false,
-  rounds: game.rounds.map(({ tap: _tap, trail: _trail, ...round }) => round),
+  rounds: game.rounds.map(
+    ({ tap: _tap, keyboard: _keyboard, trail: _trail, ...round }) => round,
+  ),
 });
 
 /** True if this game's score can still be sent to the leaderboard */

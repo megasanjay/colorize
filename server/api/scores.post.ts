@@ -32,6 +32,7 @@ const bodySchema = z.object({
         pick: z.int().min(0).nullable(),
         ms: z.int().min(0),
         tap: tapSchema.nullable().optional(),
+        keyboard: z.boolean().optional(),
         // Flattened [ms, x, y, ...] samples
         trail: z
           .array(position)
@@ -99,7 +100,11 @@ export default defineEventHandler(async (event) => {
 
   // Never rejected for these: a flagged game is saved but kept off the leaderboard
   const flags = inputFlags(rounds.map((r, i) => ({ ...r, ...body.rounds[i] })));
-  const input = body.rounds.map(({ tap, trail }) => ({ tap, trail }));
+  const input = body.rounds.map(({ tap, keyboard, trail }) => ({
+    tap,
+    keyboard,
+    trail,
+  }));
 
   const score = rounds.reduce((sum, r) => sum + r.score, 0);
   const correct = rounds.filter((r) => r.result === "correct").length;

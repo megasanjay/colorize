@@ -35,7 +35,7 @@ const stats = computed(() => {
     {
       label: "Best score",
       featured: true,
-      value: list.length ? bestScore.value.toLocaleString() : "–",
+      value: list.length ? bestScore.value.toLocaleString() : "-",
     },
     {
       label: "Average",
@@ -43,13 +43,13 @@ const stats = computed(() => {
         ? Math.round(
             list.reduce((s, g) => s + g.totalScore, 0) / list.length,
           ).toLocaleString()
-        : "–",
+        : "-",
     },
     {
       label: "Accuracy",
       value: rounds.length
         ? `${Math.round((correct / rounds.length) * 100)}%`
-        : "–",
+        : "-",
     },
   ];
 });

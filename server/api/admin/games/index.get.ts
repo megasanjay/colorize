@@ -3,7 +3,8 @@ import type { InValue } from "@libsql/client/web";
 
 const querySchema = z.object({
   mode: z.enum([...GAME_MODES, "all"]).default("all"),
-  status: z.enum(["all", "listed", "flagged"]).default("all"),
+  /** "keyboard": on the leaderboard, with at least one keyboard pick */
+  status: z.enum(["all", "listed", "flagged", "keyboard"]).default("all"),
   /** Only games with this flag reason */
   flag: z.string().max(64).optional(),
   /** Part of a name, or a whole IP or game id */
@@ -25,6 +26,14 @@ export default defineEventHandler(async (event): Promise<AdminGamesPage> => {
   }
   if (query.status === "listed") where.push("flags IS NULL");
   if (query.status === "flagged") where.push("flags IS NOT NULL");
+  if (query.status === "keyboard") {
+    where.push(
+      `flags IS NULL AND EXISTS (
+        SELECT 1 FROM json_each(games.input)
+        WHERE json_extract(value, '$.keyboard') = 1
+      )`,
+    );
+  }
   if (query.flag) {
     where.push("EXISTS (SELECT 1 FROM json_each(games.flags) WHERE value = ?)");
     args.push(query.flag);

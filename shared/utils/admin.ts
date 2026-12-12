@@ -71,13 +71,15 @@ export interface AdminGameDetail extends AdminGame {
   acceptLanguage: string | null;
   device: Record<string, unknown> | null;
   rounds: Pick<RoundInfo, "result" | "score" | "pick" | "ms">[];
-  /** Pointer data per round; null for games saved before it was recorded */
-  input: { tap?: PointerTap | null; trail?: number[] }[] | null;
+  /** How each round was picked; null for games saved before it was recorded */
+  input:
+    | { tap?: PointerTap | null; keyboard?: boolean; trail?: number[] }[]
+    | null;
 }
 
 /** What each flag reason means, for the admin page */
 export const FLAG_DESCRIPTIONS: Record<string, string> = {
-  "no-pointer": "Every pick by keyboard, or a request with no pointer data",
+  "no-pointer": "No pick says whether it came from a pointer or the keyboard",
   "tap-outside-circle": "A pick landed outside the circle it picked",
   "centered-taps": "Most taps hit the exact center of the circle",
   "instant-release": "Most presses were released almost instantly",

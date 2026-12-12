@@ -190,6 +190,11 @@ export interface RoundInfo {
   /** The pick's pointer details; null for a keyboard pick or a timeout */
   tap?: PointerTap | null;
   /**
+   * The pick came from the keyboard, so it has no `tap`. Kept in history only
+   * while the game can be submitted.
+   */
+  keyboard?: boolean;
+  /**
    * Pointer positions during the round, flattened [ms, x, y, ms, x, y, ...]
    * in the same units as PointerTap's x and y. Missing when the game's
    * recording budget ran out. Kept in history only while the game can be submitted.

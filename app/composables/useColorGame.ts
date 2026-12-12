@@ -107,6 +107,8 @@ export const useColorGame = (mode: Ref<GameMode>) => {
       pick,
       ms: pick === null ? timeLimitMs : ms,
       tap,
+      // Say so outright: a forged request would have no pointer data either
+      keyboard: pick !== null && !tap ? true : undefined,
       trail,
       baseColor: baseColor.value,
       changedColor: changedColor.value,

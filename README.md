@@ -10,9 +10,9 @@ A standard game is 15 rounds, in three levels of 5 rounds each:
 
 | Rounds | Level  | Grid | Color difference (ΔE) | Time | Points for a correct pick |
 | ------ | ------ | ---- | --------------------- | ---- | ------------------------- |
-| 1–5    | Easy   | 3×3  | 9                     | 5s   | 5,000–10,000              |
-| 6–10   | Medium | 4×4  | 6                     | 4s   | 10,000–20,000             |
-| 11–15  | Hard   | 5×5  | 3.5                   | 3s   | 15,000–30,000             |
+| 1-5    | Easy   | 3×3  | 9                     | 5s   | 5,000-10,000              |
+| 6-10   | Medium | 4×4  | 6                     | 4s   | 10,000-20,000             |
+| 11-15  | Hard   | 5×5  | 3.5                   | 3s   | 15,000-30,000             |
 
 A correct pick earns half its points for being right and the other half for speed, based on how much time is left. A wrong pick or running out of time scores 0. The best possible score is 300,000.
 
@@ -53,7 +53,7 @@ pnpm typecheck  # vue-tsc
 
 ## Admin
 
-`/admin` shows saved games with everything stored about them (IP, location, device, pointer input, fraud flags), totals, games per day, flag reasons and the busiest IPs. From there you can hide games from the leaderboard, put them back, or delete them.
+`/admin` shows saved games with everything stored about them (IP, location, device, pointer input, fraud flags), totals, games per day, flag reasons and the busiest IPs. Games played with the keyboard have no pointer data to check, so they are listed but can be reviewed with the "Listed, keyboard" filter. From there you can hide games from the leaderboard, put them back, or delete them.
 
 Set `NUXT_ADMIN_TOKEN` to a long random string (`openssl rand -hex 32`) and enter it on the page; it is kept in that browser's localStorage until you press Lock. Without the variable, the page and `/api/admin/*` answer 404.
 

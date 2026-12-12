@@ -56,7 +56,7 @@ const {
 watch(overviewError, checkAuth);
 
 const percent = (part: number, whole: number) =>
-  whole ? `${Math.round((part / whole) * 100)}%` : "–";
+  whole ? `${Math.round((part / whole) * 100)}%` : "-";
 
 const stats = computed(() => {
   const t = overview.value?.totals;
@@ -127,6 +127,7 @@ const statusItems = [
   { label: "Any status", value: "all" },
   { label: "On leaderboard", value: "listed" },
   { label: "Flagged", value: "flagged" },
+  { label: "Listed, keyboard", value: "keyboard" },
 ];
 const sortItems = [
   { label: "Newest", value: "recent" },
@@ -355,9 +356,9 @@ const ago = (iso: string) => {
   return "";
 };
 const seconds = (ms: number | null) =>
-  ms === null ? "–" : `${(ms / 1000).toFixed(1)}s`;
+  ms === null ? "-" : `${(ms / 1000).toFixed(1)}s`;
 const place = (game: AdminGame) =>
-  [game.city, game.country].filter(Boolean).join(", ") || "–";
+  [game.city, game.country].filter(Boolean).join(", ") || "-";
 </script>
 
 <template>
@@ -547,10 +548,10 @@ const place = (game: AdminGame) =>
                     {{ m.flagged.toLocaleString() }}
                   </td>
                   <td class="py-1 text-right font-mono">
-                    {{ m.topScore?.toLocaleString() ?? "–" }}
+                    {{ m.topScore?.toLocaleString() ?? "-" }}
                   </td>
                   <td class="py-1 text-right font-mono">
-                    {{ m.avgScore?.toLocaleString() ?? "–" }}
+                    {{ m.avgScore?.toLocaleString() ?? "-" }}
                   </td>
                 </tr>
               </tbody>
@@ -813,7 +814,7 @@ const place = (game: AdminGame) =>
                     >
                       {{ game.ip }}
                     </button>
-                    <span v-else class="text-muted">–</span>
+                    <span v-else class="text-muted">-</span>
                     <UBadge
                       v-if="game.ipGames > 1"
                       color="neutral"

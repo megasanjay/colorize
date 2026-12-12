@@ -33,6 +33,7 @@ export const useScoreSubmission = () => {
             pick: r.pick ?? null,
             ms: r.ms ?? 0,
             tap: r.tap ?? null,
+            keyboard: r.keyboard,
             trail: r.trail,
           })),
           device: getDeviceInfo(),

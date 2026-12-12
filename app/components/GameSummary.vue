@@ -41,7 +41,7 @@ const finestDelta = computed(() => {
   const deltas = props.rounds
     .map((r, i) => (r.result === "correct" ? configs[i]!.colorDelta : Infinity))
     .filter(Number.isFinite);
-  return deltas.length ? (Math.min(...deltas) * 100).toFixed(1) : "–";
+  return deltas.length ? (Math.min(...deltas) * 100).toFixed(1) : "-";
 });
 
 const stats = computed(() =>
@@ -144,7 +144,7 @@ const levels = computed(() => {
   for (let i = 0; i < props.rounds.length; i += ENDLESS_ROUNDS_PER_LINE) {
     const rounds = props.rounds.slice(i, i + ENDLESS_ROUNDS_PER_LINE);
     groups.push({
-      label: `Rounds ${i + 1}–${i + rounds.length}`,
+      label: `Rounds ${i + 1}-${i + rounds.length}`,
       value: String(i),
       description: describe(rounds),
       rounds,
@@ -194,7 +194,8 @@ const levels = computed(() => {
         <pre
           class="mt-6 font-sans text-2xl leading-tight tracking-[0.15em]"
           aria-label="Round results"
-          >{{ summary }}</pre>
+          >{{ summary }}</pre
+        >
 
         <div class="mx-auto mt-6 grid max-w-sm grid-cols-2 gap-3">
           <UButton
